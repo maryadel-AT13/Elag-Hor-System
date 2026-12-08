@@ -96,10 +96,12 @@
           <select id="filter-status" class="border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white font-semibold">
             <option value="ALL">كل الحالات</option>
             <option value="مرخص ساري">مرخص ساري</option>
+            <option value="قيد البحث">قيد البحث</option>
             <option value="تحت الترخيص">تحت الترخيص</option>
             <option value="ملغى الترخيص">ملغى الترخيص</option>
             <option value="غير مرخص">غير مرخص</option>
           </select>
+          <span id="fac-top-count" class="px-3 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 text-xs sm:text-sm font-extrabold">إجمالي المطابق: 0</span>
         </div>
         <button id="btn-new-facility" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800 transition">
           + تسجيل منشأة جديدة
@@ -366,6 +368,7 @@
         'مرخص ساري': 'bg-emerald-100 text-emerald-800',
         'تحت الترخيص': 'bg-sky-100 text-sky-800',
         'ملغى الترخيص': 'bg-slate-200 text-slate-700',
+        'قيد البحث': 'bg-amber-100 text-amber-800',
         'غير مرخص': 'bg-rose-100 text-rose-800'
       };
       return `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${map[status] || 'bg-slate-100 text-slate-700'}">${status}</span>`;
@@ -464,7 +467,7 @@
           document.getElementById('role-select').value = prof.role;
         }
 
-        const [facRes, insRes, corrRes, licRes, audRes, cTotal, cLic, cCanc, cUnder, cUnl] = await Promise.all([
+        const [facRes, insRes, corrRes, licRes, audRes, cTotal, cLic, cCanc, cUnder, cUnl, cInvest] = await Promise.all([
           state.supabaseClient.from('facilities').select('*', { count: 'exact' }).order('permanent_code', { ascending: true }).range(0, 49),
           state.supabaseClient.from('inspections').select('*').order('created_at', { ascending: false }).limit(100),
           state.supabaseClient.from('correspondence').select('*').order('created_at', { ascending: false }).limit(100),
@@ -474,7 +477,8 @@
           state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'مرخص ساري'),
           state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'ملغى الترخيص'),
           state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'تحت الترخيص'),
-          state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'غير مرخص')
+          state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'غير مرخص'),
+          state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'قيد البحث')
         ]);
 
         if (facRes.data) {
@@ -486,7 +490,8 @@
           licensed: cLic.count || 0,
           cancelled: cCanc.count || 0,
           under: cUnder.count || 0,
-          unlicensed: cUnl.count || 0
+          unlicensed: cUnl.count || 0,
+          investigating: cInvest.count || 0
         };
         if (insRes.data) {
           state.inspections = insRes.data.map(i => ({
@@ -669,7 +674,8 @@
         rows.forEach(m => {
           if (!state.facilities.some(f => f.id === m.id)) state.facilities.push(m);
         });
-        document.getElementById('fac-page-info').textContent = `صفحة ${state.facPage + 1} — إجمالي المطابق: ${state.facTotalCount}`;
+        document.getElementById('fac-top-count').textContent = `إجمالي المطابق: ${state.facTotalCount.toLocaleString()} منشأة`;
+        document.getElementById('fac-page-info').textContent = `صفحة ${state.facPage + 1} — إجمالي المطابق: ${state.facTotalCount.toLocaleString()}`;
         document.getElementById('btn-fac-prev').disabled = state.facPage === 0;
         document.getElementById('btn-fac-next').disabled = to + 1 >= state.facTotalCount;
       } else {
@@ -677,6 +683,7 @@
           (tFilter === 'ALL' || f.type === tFilter) &&
           (sFilter === 'ALL' || f.status === sFilter)
         );
+        document.getElementById('fac-top-count').textContent = `إجمالي المطابق: ${rows.length} منشأة`;
         document.getElementById('fac-page-info').textContent = `عرض ${rows.length} منشأة (وضع تجريبي)`;
         document.getElementById('btn-fac-prev').disabled = true;
         document.getElementById('btn-fac-next').disabled = true;
@@ -842,10 +849,10 @@
       statusChartInstance = new Chart(ctx, {
         type: 'doughnut',
         data: {
-          labels: ['مرخص ساري', 'تحت الترخيص', 'ملغى الترخيص', 'غير مرخص'],
+          labels: ['مرخص ساري', 'قيد البحث', 'تحت الترخيص', 'ملغى الترخيص', 'غير مرخص'],
           datasets: [{
-            data: [st.licensed, st.under, st.cancelled, st.unlicensed],
-            backgroundColor: ['#059669', '#0284c7', '#64748b', '#e11d48']
+            data: [st.licensed, st.investigating || 0, st.under, st.cancelled, st.unlicensed],
+            backgroundColor: ['#059669', '#d97706', '#0284c7', '#64748b', '#e11d48']
           }]
         },
         options: { responsive: true, maintainAspectRatio: false }
@@ -890,6 +897,7 @@
               <option value="تحت الترخيص">تحت الترخيص (يأخذ رقم طلب مؤقت)</option>
               <option value="مرخص ساري">مرخص ساري (يُصرف كود دائم فوراً)</option>
               <option value="غير مرخص">غير مرخص (يأخذ كود ضبط مؤقت)</option>
+              <option value="قيد البحث">قيد البحث</option>
               <option value="ملغى الترخيص">ملغى الترخيص</option>
             </select></div>
           <div><label class="block text-xs font-bold mb-1">رقم الرخصة (إن وجد)</label>
