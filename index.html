@@ -75,11 +75,12 @@
     <section id="tab-search" class="tab-panel space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
         <h2 class="text-base sm:text-lg font-extrabold text-slate-900 mb-1">الاستعلام السريع عن حالة الترخيص والمدير الفني</h2>
-        <p class="text-xs sm:text-sm text-slate-500 mb-4">ابحثي باسم المنشأة، رقم الرخصة، الكود الدائم، أو الكود المؤقت للتحقق من سريان الترخيص وصاحب التوقيع والختم المعتمد.</p>
+        <p class="text-xs sm:text-sm text-slate-500 mb-4">ابحثي في كامل قاعدة البيانات (8,495+ منشأة) بالاسم، رقم الرخصة، الكود الدائم، أو اسم المدير الفني.</p>
         <div class="flex flex-col sm:flex-row gap-2">
-          <input id="quick-search-input" type="text" placeholder="مثال: الشفاء، 189، HOS-000001، د. أحمد..." class="flex-1 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" />
-          <button id="btn-clear-search" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200">عرض الكل</button>
+          <input id="quick-search-input" type="text" placeholder="مثال: فيكتوريا، 189، HOS-000001، د. أحمد..." class="flex-1 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" />
+          <button id="btn-clear-search" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200">عرض الأحدث</button>
         </div>
+        <div id="search-count-hint" class="text-xs text-slate-400 mt-2"></div>
       </div>
 
       <div id="quick-search-results" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
@@ -120,6 +121,20 @@
           </thead>
           <tbody id="facilities-tbody" class="divide-y divide-slate-100"></tbody>
         </table>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 bg-white rounded-xl border border-slate-200 px-4 py-2.5">
+        <div class="flex items-center gap-2">
+          <span id="fac-page-info">عرض 50 نتيجة في الصفحة</span>
+          <select id="fac-page-size" class="border border-slate-300 rounded-lg px-2 py-1 bg-white font-bold text-slate-700">
+            <option value="20">20 منشأة</option>
+            <option value="50" selected>50 منشأة</option>
+            <option value="100">100 منشأة (الحد الأقصى)</option>
+          </select>
+        </div>
+        <div class="flex gap-2">
+          <button id="btn-fac-prev" type="button" class="px-3 py-1 rounded-lg bg-slate-100 font-bold hover:bg-slate-200 disabled:opacity-40">السابق</button>
+          <button id="btn-fac-next" type="button" class="px-3 py-1 rounded-lg bg-slate-100 font-bold hover:bg-slate-200 disabled:opacity-40">التالي</button>
+        </div>
       </div>
     </section>
 
@@ -197,6 +212,11 @@
   </div>
 
   <script>
+    // === إعدادات الربط الثابتة للمشروع ===
+    // ضعي مفتاح Publishable key مكان الكلمة أدناه ليفتح الموقع للمفتشين على شاشة الدخول مباشرة
+    const DEFAULT_SUPABASE_URL = 'https://vrsmeokghsvkygxpazok.supabase.co';
+    const DEFAULT_SUPABASE_KEY = 'sb_publishable_mM8eZL3WDqHLLKIP1tDsNw_2hf1G06r';
+
     const FACILITY_TYPES = [
       { code: 'HOS', name: 'مستشفى خاصة' }, { code: 'MDC', name: 'مركز طبي' },
       { code: 'PLY', name: 'عيادة تخصصية' }, { code: 'CLN', name: 'عيادة خاصة' },
@@ -221,9 +241,13 @@
       role: 'director',
       activeTab: 'search',
       corrFilter: 'ALL',
+      facPage: 0,
+      facPageSize: 50,
+      facTotalCount: 0,
       supabaseClient: null,
       liveMode: false,
       currentUser: null,
+      liveStats: null,
       seqCounters: { HOS: 190, CLN: 43, LAB: 15, REQ: 2, UNL: 2, IN: 2, OUT: 2, INS: 3 },
       facilities: [
         {
@@ -301,6 +325,7 @@
     };
 
     let statusChartInstance = null;
+    let searchDebounceTimer = null;
 
     function showToast(msg, type = 'success') {
       const box = document.getElementById('toast-box');
@@ -354,19 +379,35 @@
       return state.role !== 'admin_staff';
     }
 
-    // Live Supabase Sync
-    async function initSupabaseFromStorage() {
+    function mapDbFacility(f) {
+      return {
+        id: f.id, permanent_code: f.permanent_code, temp_code: f.temp_code,
+        type: f.facility_type_code, name: f.name, status: f.status,
+        license_number: f.license_number || '—',
+        technical_director: f.technical_director || '—',
+        address: f.address || '—',
+        engineering_drawing: f.engineering_drawing_url || 'لم يُرفع بعد'
+      };
+    }
+
+    async function initSupabaseFromConfig() {
       let url = '', key = '';
       try {
         url = localStorage.getItem('elag_sb_url') || '';
         key = localStorage.getItem('elag_sb_key') || '';
       } catch (e) {}
+
+      if (!url && DEFAULT_SUPABASE_URL && DEFAULT_SUPABASE_KEY && DEFAULT_SUPABASE_KEY !== 'PUT_YOUR_PUBLISHABLE_KEY_HERE') {
+        url = DEFAULT_SUPABASE_URL;
+        key = DEFAULT_SUPABASE_KEY;
+      }
+
       if (url && key && window.supabase && window.supabase.createClient) {
-        await connectSupabase(url, key, false);
+        await connectSupabase(url, key, true);
       }
     }
 
-    async function connectSupabase(url, key, showNotice = true) {
+    async function connectSupabase(url, key, autoPromptLogin = true) {
       try {
         state.supabaseClient = window.supabase.createClient(url, key);
         state.liveMode = true;
@@ -381,7 +422,7 @@
           await loadUserProfileAndData();
         } else {
           updateAuthUI();
-          if (showNotice) openLoginModal();
+          if (autoPromptLogin) openLoginModal();
         }
       } catch (err) {
         showToast('تعذر الاتصال بـ Supabase — تأكدي من الرابط والمفتاح', 'error');
@@ -423,24 +464,30 @@
           document.getElementById('role-select').value = prof.role;
         }
 
-        const [facRes, insRes, corrRes, licRes, audRes] = await Promise.all([
-          state.supabaseClient.from('facilities').select('*').order('created_at', { ascending: false }),
-          state.supabaseClient.from('inspections').select('*').order('created_at', { ascending: false }),
-          state.supabaseClient.from('correspondence').select('*').order('created_at', { ascending: false }),
-          state.supabaseClient.from('licensing_requests').select('*').order('created_at', { ascending: false }),
-          state.supabaseClient.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(30)
+        const [facRes, insRes, corrRes, licRes, audRes, cTotal, cLic, cCanc, cUnder, cUnl] = await Promise.all([
+          state.supabaseClient.from('facilities').select('*', { count: 'exact' }).order('permanent_code', { ascending: true }).range(0, 49),
+          state.supabaseClient.from('inspections').select('*').order('created_at', { ascending: false }).limit(100),
+          state.supabaseClient.from('correspondence').select('*').order('created_at', { ascending: false }).limit(100),
+          state.supabaseClient.from('licensing_requests').select('*').order('created_at', { ascending: false }).limit(100),
+          state.supabaseClient.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(30),
+          state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }),
+          state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'مرخص ساري'),
+          state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'ملغى الترخيص'),
+          state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'تحت الترخيص'),
+          state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'غير مرخص')
         ]);
 
         if (facRes.data) {
-          state.facilities = facRes.data.map(f => ({
-            id: f.id, permanent_code: f.permanent_code, temp_code: f.temp_code,
-            type: f.facility_type_code, name: f.name, status: f.status,
-            license_number: f.license_number || '—',
-            technical_director: f.technical_director || '—',
-            address: f.address || '—',
-            engineering_drawing: f.engineering_drawing_url || 'لم يُرفع بعد'
-          }));
+          state.facilities = facRes.data.map(mapDbFacility);
+          state.facTotalCount = facRes.count || state.facilities.length;
         }
+        state.liveStats = {
+          total: cTotal.count || 0,
+          licensed: cLic.count || 0,
+          cancelled: cCanc.count || 0,
+          under: cUnder.count || 0,
+          unlicensed: cUnl.count || 0
+        };
         if (insRes.data) {
           state.inspections = insRes.data.map(i => ({
             id: i.id, code: i.inspection_code, facility_id: i.facility_id,
@@ -480,7 +527,7 @@
 
         updateAuthUI();
         updateNavVisibility();
-        showToast('تم تحميل البيانات الحية من Supabase بنجاح');
+        showToast(`تم تحميل البيانات الحية (${state.liveStats.total.toLocaleString()} منشأة)`);
       } catch (err) {
         showToast('تم تسجيل الدخول، حدث خطأ في جلب بعض الجداول', 'error');
       }
@@ -530,17 +577,44 @@
       if (state.activeTab === 'dashboard') renderDashboard();
     }
 
-    function renderQuickSearch() {
-      const q = (document.getElementById('quick-search-input').value || '').trim().toLowerCase();
+    async function renderQuickSearch() {
+      const q = (document.getElementById('quick-search-input').value || '').trim();
       const container = document.getElementById('quick-search-results');
-      const matches = state.facilities.filter(f => {
-        if (!q) return true;
-        return f.name.toLowerCase().includes(q) ||
-          (f.permanent_code || '').toLowerCase().includes(q) ||
-          (f.temp_code || '').toLowerCase().includes(q) ||
-          (f.license_number || '').toLowerCase().includes(q) ||
-          (f.technical_director || '').toLowerCase().includes(q);
-      });
+      const hintEl = document.getElementById('search-count-hint');
+      let matches = [];
+
+      if (state.liveMode && state.supabaseClient && state.currentUser) {
+        try {
+          let query = state.supabaseClient.from('facilities').select('*', { count: 'exact' });
+          if (q) {
+            const safeQ = q.replace(/,/g, ' ');
+            query = query.or(`name.ilike.%${safeQ}%,permanent_code.ilike.%${safeQ}%,temp_code.ilike.%${safeQ}%,license_number.ilike.%${safeQ}%,technical_director.ilike.%${safeQ}%`);
+          }
+          const { data, count, error } = await query.order('permanent_code', { ascending: true }).limit(45);
+          if (!error && data) {
+            matches = data.map(mapDbFacility);
+            matches.forEach(m => {
+              if (!state.facilities.some(f => f.id === m.id)) state.facilities.push(m);
+            });
+            hintEl.textContent = q
+              ? `تم العثور على ${count} نتيجة مطابقة (يُعرض أول ${matches.length})`
+              : `إجمالي المنشآت في قاعدة البيانات: ${count} منشأة`;
+          }
+        } catch (err) {
+          matches = state.facilities;
+        }
+      } else {
+        const ql = q.toLowerCase();
+        matches = state.facilities.filter(f => {
+          if (!ql) return true;
+          return f.name.toLowerCase().includes(ql) ||
+            (f.permanent_code || '').toLowerCase().includes(ql) ||
+            (f.temp_code || '').toLowerCase().includes(ql) ||
+            (f.license_number || '').toLowerCase().includes(ql) ||
+            (f.technical_director || '').toLowerCase().includes(ql);
+        });
+        hintEl.textContent = `الوضع التجريبي: ${matches.length} نتيجة`;
+      }
 
       if (!matches.length) {
         container.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">لا توجد منشأة مطابقة لبحثك.</div>`;
@@ -575,20 +649,41 @@
       }).join('');
     }
 
-    function renderFacilities() {
+    async function renderFacilities() {
       const tFilter = document.getElementById('filter-type').value;
       const sFilter = document.getElementById('filter-status').value;
       const tbody = document.getElementById('facilities-tbody');
       const btnNew = document.getElementById('btn-new-facility');
       btnNew.style.display = canEditCore() ? 'inline-block' : 'none';
 
-      const rows = state.facilities.filter(f =>
-        (tFilter === 'ALL' || f.type === tFilter) &&
-        (sFilter === 'ALL' || f.status === sFilter)
-      );
+      let rows = [];
+      if (state.liveMode && state.supabaseClient && state.currentUser) {
+        const from = state.facPage * state.facPageSize;
+        const to = from + state.facPageSize - 1;
+        let q = state.supabaseClient.from('facilities').select('*', { count: 'exact' });
+        if (tFilter !== 'ALL') q = q.eq('facility_type_code', tFilter);
+        if (sFilter !== 'ALL') q = q.eq('status', sFilter);
+        const { data, count } = await q.order('permanent_code', { ascending: true }).range(from, to);
+        rows = (data || []).map(mapDbFacility);
+        state.facTotalCount = count || 0;
+        rows.forEach(m => {
+          if (!state.facilities.some(f => f.id === m.id)) state.facilities.push(m);
+        });
+        document.getElementById('fac-page-info').textContent = `صفحة ${state.facPage + 1} — إجمالي المطابق: ${state.facTotalCount}`;
+        document.getElementById('btn-fac-prev').disabled = state.facPage === 0;
+        document.getElementById('btn-fac-next').disabled = to + 1 >= state.facTotalCount;
+      } else {
+        rows = state.facilities.filter(f =>
+          (tFilter === 'ALL' || f.type === tFilter) &&
+          (sFilter === 'ALL' || f.status === sFilter)
+        );
+        document.getElementById('fac-page-info').textContent = `عرض ${rows.length} منشأة (وضع تجريبي)`;
+        document.getElementById('btn-fac-prev').disabled = true;
+        document.getElementById('btn-fac-next').disabled = true;
+      }
 
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">لا توجد منشآت مسجلة حتى الآن.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">لا توجد منشآت مطابقة.</td></tr>`;
         return;
       }
 
@@ -618,7 +713,7 @@
       }
       list.innerHTML = state.inspections.map(ins => {
         const fac = getFacilityById(ins.facility_id);
-        const facName = fac ? `${fac.name} (${fac.permanent_code || fac.temp_code})` : 'منشأة غير معروفة';
+        const facName = fac ? `${fac.name} (${fac.permanent_code || fac.temp_code})` : 'منشأة مسجلة';
         const actionColor = ins.action === 'قرار غلق' ? 'bg-rose-100 text-rose-800'
           : ins.action === 'إنذار' ? 'bg-amber-100 text-amber-800'
           : ins.action === 'حفظ' ? 'bg-emerald-100 text-emerald-800'
@@ -715,16 +810,21 @@
     }
 
     function renderDashboard() {
-      const total = state.facilities.length;
-      const licensed = state.facilities.filter(f => f.status === 'مرخص ساري').length;
+      const st = state.liveStats || {
+        total: state.facilities.length,
+        licensed: state.facilities.filter(f => f.status === 'مرخص ساري').length,
+        cancelled: state.facilities.filter(f => f.status === 'ملغى الترخيص').length,
+        under: state.facilities.filter(f => f.status === 'تحت الترخيص').length,
+        unlicensed: state.facilities.filter(f => f.status === 'غير مرخص').length
+      };
       const openCorr = state.correspondence.filter(c => c.direction === 'وارد' && c.status === 'مفتوح - بانتظار الرد').length;
       const closures = state.inspections.filter(i => i.action === 'قرار غلق').length;
 
       document.getElementById('kpi-strip').innerHTML = [
-        { label: 'إجمالي المنشآت', val: total, color: 'text-slate-900' },
-        { label: 'منشآت مرخصة سارية', val: licensed, color: 'text-emerald-700' },
-        { label: 'مكاتبات بانتظار الرد', val: openCorr, color: 'text-rose-600' },
-        { label: 'قرارات غلق نشطة', val: closures, color: 'text-amber-700' }
+        { label: 'إجمالي المنشآت', val: st.total.toLocaleString(), color: 'text-slate-900' },
+        { label: 'منشآت مرخصة سارية', val: st.licensed.toLocaleString(), color: 'text-emerald-700' },
+        { label: 'مكاتبات بانتظار الرد', val: openCorr.toLocaleString(), color: 'text-rose-600' },
+        { label: 'قرارات غلق نشطة', val: closures.toLocaleString(), color: 'text-amber-700' }
       ].map(k => `
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
           <div class="text-xs text-slate-500 font-semibold">${k.label}</div>
@@ -737,16 +837,16 @@
           <span class="font-mono text-slate-400 shrink-0">${a.time}</span>
         </div>`).join('');
 
-      const counts = ['مرخص ساري', 'تحت الترخيص', 'ملغى الترخيص', 'غير مرخص'].map(
-        st => state.facilities.filter(f => f.status === st).length
-      );
       const ctx = document.getElementById('status-chart').getContext('2d');
       if (statusChartInstance) statusChartInstance.destroy();
       statusChartInstance = new Chart(ctx, {
         type: 'doughnut',
         data: {
           labels: ['مرخص ساري', 'تحت الترخيص', 'ملغى الترخيص', 'غير مرخص'],
-          datasets: [{ data: counts, backgroundColor: ['#059669', '#0284c7', '#64748b', '#e11d48'] }]
+          datasets: [{
+            data: [st.licensed, st.under, st.cancelled, st.unlicensed],
+            backgroundColor: ['#059669', '#0284c7', '#64748b', '#e11d48']
+          }]
         },
         options: { responsive: true, maintainAspectRatio: false }
       });
@@ -803,7 +903,7 @@
     }
 
     function openNewInspectionModal() {
-      const fOpts = state.facilities.map(f => `<option value="${f.id}">${f.name} (${f.permanent_code || f.temp_code})</option>`).join('');
+      const fOpts = state.facilities.slice(0, 100).map(f => `<option value="${f.id}">${f.name} (${f.permanent_code || f.temp_code})</option>`).join('');
       openModal('تسجيل تقرير مرور ميداني', `
         <form id="form-new-inspection" class="space-y-3">
           <div><label class="block text-xs font-bold mb-1">المنشأة</label>
@@ -826,7 +926,7 @@
 
     function openNewCorrModal() {
       const fOpts = `<option value="">مكاتبة عامة</option>` +
-        state.facilities.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+        state.facilities.slice(0, 100).map(f => `<option value="${f.id}">${f.name}</option>`).join('');
       openModal('تسجيل مكاتبة (صادر / وارد)', `
         <form id="form-new-corr" class="space-y-3">
           <div><label class="block text-xs font-bold mb-1">الاتجاه</label>
@@ -845,19 +945,19 @@
     }
 
     function openSupabaseModal() {
-      let savedUrl = '', savedKey = '';
+      let savedUrl = DEFAULT_SUPABASE_URL, savedKey = '';
       try {
-        savedUrl = localStorage.getItem('elag_sb_url') || '';
+        savedUrl = localStorage.getItem('elag_sb_url') || DEFAULT_SUPABASE_URL;
         savedKey = localStorage.getItem('elag_sb_key') || '';
       } catch (e) {}
 
       openModal('ربط قاعدة بيانات Supabase الحية', `
-        <p class="text-xs text-slate-600">أدخلي بيانات مشروعك من <strong>Project Settings → API</strong> للاتصال الفعلي بقاعدة البيانات وتسجيل الدخول.</p>
+        <p class="text-xs text-slate-600">رابط المشروع جاهز مسبقاً؛ الصقي فقط الـ <strong>Publishable key</strong> واضغطي حفظ.</p>
         <form id="form-supabase" class="space-y-3">
           <div><label class="block text-xs font-bold mb-1">Project URL</label>
-            <input id="sb-url" type="url" value="${savedUrl}" placeholder="https://xxxx.supabase.co" class="w-full border rounded-xl px-3 py-2 font-mono text-xs" required /></div>
+            <input id="sb-url" type="url" value="${savedUrl}" class="w-full border rounded-xl px-3 py-2 font-mono text-xs" required /></div>
           <div><label class="block text-xs font-bold mb-1">anon / publishable key</label>
-            <input id="sb-key" type="text" value="${savedKey}" placeholder="eyJhbGci..." class="w-full border rounded-xl px-3 py-2 font-mono text-xs" required /></div>
+            <input id="sb-key" type="text" value="${savedKey}" placeholder="sb_publishable_..." class="w-full border rounded-xl px-3 py-2 font-mono text-xs" required /></div>
           <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold hover:bg-teal-800">حفظ والاتصال</button>
         </form>`);
     }
@@ -892,14 +992,35 @@
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
       });
 
-      document.getElementById('quick-search-input').addEventListener('input', renderQuickSearch);
+      document.getElementById('quick-search-input').addEventListener('input', () => {
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(renderQuickSearch, 300);
+      });
       document.getElementById('btn-clear-search').addEventListener('click', () => {
         document.getElementById('quick-search-input').value = '';
         renderQuickSearch();
       });
 
-      document.getElementById('filter-type').addEventListener('change', renderFacilities);
-      document.getElementById('filter-status').addEventListener('change', renderFacilities);
+      document.getElementById('filter-type').addEventListener('change', () => {
+        state.facPage = 0;
+        renderFacilities();
+      });
+      document.getElementById('filter-status').addEventListener('change', () => {
+        state.facPage = 0;
+        renderFacilities();
+      });
+      document.getElementById('btn-fac-prev').addEventListener('click', () => {
+        if (state.facPage > 0) { state.facPage--; renderFacilities(); }
+      });
+      document.getElementById('btn-fac-next').addEventListener('click', () => {
+        state.facPage++; renderFacilities();
+      });
+      document.getElementById('fac-page-size').addEventListener('change', (e) => {
+        state.facPageSize = Math.min(100, parseInt(e.target.value, 10) || 50);
+        state.facPage = 0;
+        renderFacilities();
+      });
+
       document.getElementById('btn-new-facility').addEventListener('click', openNewFacilityModal);
       document.getElementById('btn-new-inspection').addEventListener('click', openNewInspectionModal);
       document.getElementById('btn-new-corr').addEventListener('click', openNewCorrModal);
@@ -1175,7 +1296,7 @@
       });
 
       updateNavVisibility();
-      initSupabaseFromStorage();
+      initSupabaseFromConfig();
     });
   </script>
 </body>
