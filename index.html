@@ -1448,24 +1448,41 @@
     }
 
     function openNewInspectionModal() {
-      const fOpts = state.facilities.slice(0, 100).map(f => `<option value="${f.id}">${f.name} (${f.permanent_code || f.temp_code})</option>`).join('');
+      const fOpts = state.facilities.slice(0, 150).map(f => `<option value="${f.id}">${f.name} (${f.permanent_code || f.temp_code || '—'})</option>`).join('');
       openModal('تسجيل تقرير مرور ميداني', `
-        <form id="form-new-inspection" class="space-y-3">
-          <div><label class="block text-xs font-bold mb-1">المنشأة</label>
+        <form id="form-new-inspection" class="space-y-3 text-xs">
+          <div><label class="block font-bold mb-1">المنشأة</label>
             <select id="ni-fac" class="w-full border rounded-xl px-3 py-2">${fOpts}</select></div>
-          <div><label class="block text-xs font-bold mb-1">نوع المرور</label>
-            <select id="ni-type" class="w-full border rounded-xl px-3 py-2">
-              <option value="مرور دوري">مرور دوري</option>
-              <option value="إعادة مرور">إعادة مرور</option>
-              <option value="مرور تلافي">مرور تلافي</option>
-              <option value="ضبط غير مرخص">ضبط غير مرخص</option>
-            </select></div>
-          <div><label class="block text-xs font-bold mb-1">المخالفات المرصودة</label>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block font-bold mb-1">نوع المرور</label>
+              <select id="ni-type" class="w-full border rounded-xl px-3 py-2">
+                <option value="مرور دوري">مرور دوري</option>
+                <option value="إعادة مرور">إعادة مرور</option>
+                <option value="مرور تلافي">مرور تلافي</option>
+                <option value="حملة">حملة</option>
+                <option value="شكوى">شكوى</option>
+                <option value="مسح ميداني">مسح ميداني</option>
+                <option value="ضبط غير مرخص">ضبط غير مرخص</option>
+              </select></div>
+            <div><label class="block font-bold mb-1">تاريخ المرور</label>
+              <input id="ni-date" type="date" value="${new Date().toISOString().slice(0,10)}" class="w-full border rounded-xl px-3 py-2" /></div>
+          </div>
+          <div><label class="block font-bold mb-1">أسماء القائمين بالمرور</label>
+            <input id="ni-inspectors" required placeholder="مثال: د. أحمد محمد، د. علي حسن" class="w-full border rounded-xl px-3 py-2" /></div>
+          <div><label class="block font-bold mb-1">المخالفات المرصودة</label>
             <textarea id="ni-viol" rows="2" class="w-full border rounded-xl px-3 py-2" placeholder="اكتبي المخالفات أو اتركيه فارغاً لو سليم"></textarea></div>
-          <label class="flex items-center gap-2 text-xs font-bold text-rose-700">
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="font-bold text-slate-800">📸 صور المرور (تُجمع في ملف PDF واحد لـ OneDrive الإدارة):</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="ni-photos" type="file" accept="image/*" multiple class="text-[11px] flex-1" />
+              <button type="button" onclick="const fl=document.getElementById('ni-photos').files; if(fl.length) compilePhotosToPdf(fl, 'INS_' + (document.getElementById('ni-date').value||'today')); else showToast('اختاري الصور أولاً','error');" class="px-3 py-1.5 rounded-lg bg-indigo-700 text-white font-bold">تجميع الصور PDF</button>
+            </div>
+            <input id="ni-photos-url" placeholder="رابط ملف الـ PDF على OneDrive / Drive (اختياري)" class="w-full border rounded-lg px-2.5 py-1.5 bg-white" />
+          </div>
+          <label class="flex items-center gap-2 font-bold text-rose-700">
             <input id="ni-rep" type="checkbox" /> مخالفة متكررة من مرور سابق
           </label>
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold hover:bg-teal-800">إرسال وتوليد كود التقرير</button>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold hover:bg-teal-800">إرسال للتأشيرة + طباعة تقرير PDF</button>
         </form>`);
     }
 
@@ -1964,6 +1981,13 @@
           const status = document.getElementById('nf-status').value;
           const name = document.getElementById('nf-name').value;
           const lic = document.getElementById('nf-license').value || '';
+          const licDate = document.getElementById('nf-license-date')?.value || null;
+          const spec = document.getElementById('nf-specialty')?.value.trim() || null;
+          const owner = document.getElementById('nf-owner')?.value.trim() || null;
+          const ownerPhone = document.getElementById('nf-owner-phone')?.value.trim() || null;
+          const police = document.getElementById('nf-police')?.value.trim() || null;
+          const district = document.getElementById('nf-district')?.value.trim() || null;
+          const contract = document.getElementById('nf-contract')?.value || null;
           const dir = document.getElementById('nf-director').value;
           const addr = document.getElementById('nf-address').value;
 
@@ -1972,11 +1996,15 @@
               .from('facilities')
               .insert({
                 facility_type_code: type, name, status,
-                license_number: lic, technical_director: dir, address: addr
+                license_number: lic || null, license_date: licDate,
+                specialty: spec, owner_name: owner, owner_phone: ownerPhone,
+                police_station: police, district, contract_type: contract,
+                technical_director: dir, address: addr
               })
               .select()
               .single();
             if (error) { showToast('خطأ في الحفظ: ' + error.message, 'error'); return; }
+            await writeAuditLog('تسجيل منشأة جديدة', `${name} (${data.permanent_code || data.temp_code || ''})`);
             closeModal();
             await loadUserProfileAndData();
             showToast(`تم الحفظ بكود: ${data.permanent_code || data.temp_code}`);
@@ -2575,9 +2603,36 @@
                 ${d.file_url ? `<a href="${escapeHtml(d.file_url)}" target="_blank" class="text-indigo-700 font-bold underline">فتح</a>` : ''}
               </div>`).join('')}</div>` : '<div class="text-slate-400">لم تُرفع مستندات بعد.</div>'}
           </div>
+          <div class="border-t pt-3 space-y-2">
+            <div class="font-extrabold text-slate-800">الطاقم الطبي (${staff.length})</div>
+            <form id="form-add-staff" data-fac-id="${facId}" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 p-2 rounded-xl bg-slate-50 border">
+              <input id="st-name" required placeholder="اسم الطبيب بالكامل" class="border rounded-lg px-2 py-1 bg-white" />
+              <input id="st-spec" placeholder="التخصص" class="border rounded-lg px-2 py-1 bg-white" />
+              <select id="st-rank" class="border rounded-lg px-2 py-1 bg-white"><option value="أخصائي">أخصائي</option><option value="استشاري">استشاري</option><option value="ممارس عام">ممارس عام</option></select>
+              <input id="st-phone" placeholder="تليفون الطبيب" class="border rounded-lg px-2 py-1 bg-white" />
+              <input id="st-nid" placeholder="الرقم القومي" class="border rounded-lg px-2 py-1 bg-white" />
+              <input id="st-prac" placeholder="رقم مزاولة المهنة" class="border rounded-lg px-2 py-1 bg-white" />
+              <input id="st-syn" placeholder="رقم القيد بالنقابة" class="border rounded-lg px-2 py-1 bg-white" />
+              <input id="st-nat" value="مصري" placeholder="الجنسية" class="border rounded-lg px-2 py-1 bg-white" />
+              <button type="submit" class="py-1 px-2 rounded-lg bg-indigo-700 text-white font-bold">+ إضافة طبيب</button>
+            </form>
+            ${staff.map(s => `<div class="text-[11px] p-1.5 rounded bg-white border">• <strong>${escapeHtml(s.full_name)}</strong> (${escapeHtml(s.rank_type||'')} ${escapeHtml(s.specialty||'')}) — مزاولة: ${escapeHtml(s.practice_license_no||'—')} | نقابة: ${escapeHtml(s.syndicate_no||'—')}</div>`).join('')}
+          </div>
+          <div class="border-t pt-3 space-y-2">
+            <div class="font-extrabold text-slate-800">التجهيزات الطبية (${equip.length})</div>
+            <form id="form-add-equip" data-fac-id="${facId}" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 p-2 rounded-xl bg-slate-50 border">
+              <input id="eq-name" required placeholder="اسم الجهاز" class="border rounded-lg px-2 py-1 bg-white" />
+              <input id="eq-serial" placeholder="السيريال" class="border rounded-lg px-2 py-1 bg-white" />
+              <input id="eq-spec" placeholder="التخصص" class="border rounded-lg px-2 py-1 bg-white" />
+              <input id="eq-brand" placeholder="الماركة / الموديل" class="border rounded-lg px-2 py-1 bg-white" />
+              <input id="eq-maint" type="date" title="انتهاء عقد الصيانة" class="border rounded-lg px-2 py-1 bg-white" />
+              <button type="submit" class="py-1 px-2 rounded-lg bg-emerald-700 text-white font-bold">+ إضافة جهاز</button>
+            </form>
+            ${equip.map(eq => `<div class="text-[11px] p-1.5 rounded bg-white border">• <strong>${escapeHtml(eq.equipment_name)}</strong> — سيريال: ${escapeHtml(eq.serial_number||'—')} | ${escapeHtml(eq.brand||'')}</div>`).join('')}
+          </div>
           <div class="border-t pt-3">
-            <div class="font-extrabold text-slate-800 mb-1.5">الطاقم الطبي (${staff.length}) والتجهيزات (${equip.length}) وسجل التغييرات (${logs.length})</div>
-            ${logs.length ? `<div class="space-y-1 max-h-28 overflow-y-auto">${logs.map(l => `<div class="text-[11px] text-slate-600">• ${l.change_type}: من «${escapeHtml(l.old_value||'—')}» إلى «${escapeHtml(l.new_value||'—')}» (${l.effective_date || ''})</div>`).join('')}</div>` : '<div class="text-slate-400 text-[11px]">لا توجد تغييرات مسجلة بعد.</div>'}
+            <div class="font-extrabold text-slate-800 mb-1">سجل التغييرات (${logs.length})</div>
+            ${logs.length ? `<div class="space-y-1 max-h-24 overflow-y-auto">${logs.map(l => `<div class="text-[11px] text-slate-600">• ${l.change_type}: من «${escapeHtml(l.old_value||'—')}» إلى «${escapeHtml(l.new_value||'—')}» (${l.effective_date || ''})</div>`).join('')}</div>` : '<div class="text-slate-400 text-[11px]">لا توجد تغييرات مسجلة بعد.</div>'}
           </div>
         </div>`);
     }
@@ -2874,6 +2929,103 @@
         }
       }
     });
+
+
+    document.getElementById('btn-gen-plan')?.addEventListener('click', async () => {
+      const openComps = state.complaints.filter(c => c.status !== 'تم الحل').slice(0, 5);
+      if (!openComps.length) {
+        showToast('لا توجد شكاوى مفتوحة لتوليد خطة تلقائية — استخدمي "+ إضافة للخطة"', 'error');
+        return;
+      }
+      if (state.liveMode && state.supabaseClient) {
+        const today = new Date().toISOString().slice(0, 10);
+        const rows = openComps.map(c => ({
+          plan_date: today,
+          facility_name: c.facility_name,
+          plan_type: 'مخطط',
+          unplanned_category: 'شكوى',
+          inspector_names: 'لجنة المرور الأسبوعية',
+          notes: 'مقترح تلقائياً من الشكاوى المفتوحة'
+        }));
+        await state.supabaseClient.from('inspection_plans').insert(rows);
+        await loadLiveDatabase();
+        renderInspections();
+        showToast(`تم توليد وإضافة ${rows.length} مهام مرور من الشكاوى المفتوحة!`);
+      }
+    });
+
+    document.addEventListener('submit', async (ev) => {
+      if (ev.target.id === 'form-add-staff') {
+        ev.preventDefault();
+        const facId = ev.target.dataset.facId;
+        if (state.liveMode && state.supabaseClient) {
+          const { error } = await state.supabaseClient.from('facility_staff').insert({
+            facility_id: facId,
+            full_name: document.getElementById('st-name').value.trim(),
+            specialty: document.getElementById('st-spec').value.trim() || null,
+            rank_type: document.getElementById('st-rank').value,
+            phone: document.getElementById('st-phone').value.trim() || null,
+            national_id: document.getElementById('st-nid').value.trim() || null,
+            practice_license_no: document.getElementById('st-prac').value.trim() || null,
+            syndicate_no: document.getElementById('st-syn').value.trim() || null,
+            nationality: document.getElementById('st-nat').value.trim() || 'مصري'
+          });
+          if (error) { showToast('تعذر إضافة الطبيب: ' + error.message, 'error'); return; }
+          await writeAuditLog('إضافة طبيب للطاقم', document.getElementById('st-name').value.trim());
+          showToast('تمت إضافة الطبيب للملف الإلكتروني');
+          openElectronicDossierModal(facId);
+        }
+      } else if (ev.target.id === 'form-add-equip') {
+        ev.preventDefault();
+        const facId = ev.target.dataset.facId;
+        if (state.liveMode && state.supabaseClient) {
+          const { error } = await state.supabaseClient.from('facility_equipment').insert({
+            facility_id: facId,
+            equipment_name: document.getElementById('eq-name').value.trim(),
+            serial_number: document.getElementById('eq-serial').value.trim() || null,
+            specialty: document.getElementById('eq-spec').value.trim() || null,
+            brand: document.getElementById('eq-brand').value.trim() || null,
+            maintenance_contract_expiry: document.getElementById('eq-maint').value || null
+          });
+          if (error) { showToast('تعذر إضافة الجهاز: ' + error.message, 'error'); return; }
+          await writeAuditLog('إضافة تجهيز طبي', document.getElementById('eq-name').value.trim());
+          showToast('تمت إضافة الجهاز للملف الإلكتروني');
+          openElectronicDossierModal(facId);
+        }
+      }
+    });
+
+
+    async function compilePhotosToPdf(files, titlePrefix) {
+      if (!window.jspdf?.jsPDF) { showToast('مكتبة PDF قيد التحميل، حاولي بعد لحظة', 'error'); return; }
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+      const list = Array.from(files).slice(0, 80);
+      showToast(`جاري ضغط وتجميع ${list.length} صورة في ملف PDF واحد...`);
+      for (let idx = 0; idx < list.length; idx++) {
+        const dataUrl = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              const maxW = 1200;
+              const scale = Math.min(1, maxW / img.width);
+              canvas.width = img.width * scale;
+              canvas.height = img.height * scale;
+              canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+              resolve(canvas.toDataURL('image/jpeg', 0.72));
+            };
+            img.src = e.target.result;
+          };
+          reader.readAsDataURL(list[idx]);
+        });
+        if (idx > 0) pdf.addPage();
+        pdf.addImage(dataUrl, 'JPEG', 10, 10, 190, 270, undefined, 'FAST');
+      }
+      pdf.save(`${titlePrefix || 'inspection_photos'}.pdf`);
+      showToast('تم تحميل ملف الـ PDF المجمّع بنجاح! ارفعيه على OneDrive الإدارة.');
+    }
 
   </script>
 
