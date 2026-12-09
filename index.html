@@ -7,6 +7,8 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
     body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; }
@@ -50,6 +52,9 @@
             <option value="admin_staff">موظف إداري (استعلام)</option>
           </select>
         </div>
+        <button id="btn-sync-excel" type="button" class="hidden text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold hover:bg-emerald-100 transition">
+          تحديث البيانات (إكسل)
+        </button>
         <button id="btn-manage-accounts" type="button" class="hidden text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 font-bold hover:bg-teal-100 transition">
           إدارة الحسابات
         </button>
@@ -65,14 +70,16 @@
       </div>
     </div>
 
-    <!-- Navigation Tabs -->
-    <nav class="max-w-7xl mx-auto px-4 pb-2 flex items-center gap-1.5 overflow-x-auto" id="main-nav">
+    <!-- Navigation Tabs (hidden until logged in) -->
+    <nav class="max-w-7xl mx-auto px-4 pb-2 hidden flex items-center gap-1.5 overflow-x-auto" id="main-nav">
       <button type="button" data-tab="search" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-active">الاستعلام الإداري</button>
-      <button type="button" data-tab="facilities" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">سجل المنشآت (18)</button>
-      <button type="button" data-tab="inspections" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">المرور والقرارات</button>
+      <button type="button" data-tab="facilities" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">سجل المنشآت</button>
+      <button type="button" data-tab="inspections" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">المرور والخطط</button>
+      <button type="button" data-tab="decisions" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">التأشيرات والقرارات</button>
       <button type="button" data-tab="correspondence" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">الصادر والوارد</button>
       <button type="button" data-tab="licensing" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">المعاينات والترخيص</button>
-      <button type="button" data-tab="dashboard" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">الإحصائيات والأمان</button>
+      <button type="button" data-tab="kpis" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">مؤشرات الأداء</button>
+      <button type="button" data-tab="dashboard" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">الأمان والأثر البيئي</button>
     </nav>
   </header>
 
@@ -96,12 +103,19 @@
         <p id="search-panel-desc" class="text-xs sm:text-sm text-slate-500 mb-4">ابحثي بالاسم، العنوان، رقم الرخصة، الكود الموحد، أو اسم المدير الفني (أو بالبحث الصوتي).</p>
         <div class="flex flex-col sm:flex-row gap-2">
           <input id="quick-search-input" type="text" placeholder="مثال: ريكافري، 22 طريق الحرية، د. هدى، HOS-000001..." class="flex-1 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" />
-          <button id="btn-voice-search" type="button" title="بحث صوتي بالعربي" class="hidden px-4 py-2.5 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-sm font-bold hover:bg-teal-100">
+          <button id="btn-voice-search" type="button" title="بحث صوتي ذكي بالعربي (اضغطي وتكلمي براحتك)" class="hidden px-4 py-2.5 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-sm font-bold hover:bg-teal-100 whitespace-nowrap">
             🎤 بحث صوتي
+          </button>
+          <button id="btn-external-agent" type="button" title="بحث خارجي بالوكيل الذكي في جوجل والخرائط" class="hidden px-3.5 py-2.5 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200 text-sm font-bold hover:bg-indigo-100 whitespace-nowrap">
+            🌐 بحث خارجي
+          </button>
+          <button id="btn-agent-settings" type="button" title="إعدادات الوكيل الذكي (Gemini API)" class="hidden px-3 py-2.5 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold hover:bg-slate-100">
+            ⚙️
           </button>
           <button id="btn-clear-search" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200">مسح</button>
         </div>
         <div id="search-count-hint" class="text-xs text-slate-400 mt-2"></div>
+        <div id="external-agent-box" class="hidden mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-sm space-y-2"></div>
       </div>
 
       <div id="quick-search-results" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
@@ -122,6 +136,16 @@
             <option value="ملغى الترخيص">ملغى الترخيص</option>
             <option value="غير مرخص">غير مرخص</option>
           </select>
+          <input id="filter-specialty" type="text" placeholder="التخصص (جلدية، نفسي...)" class="border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white w-44" />
+          <select id="filter-contract" class="border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white font-semibold">
+            <option value="ALL">كل العقود</option>
+            <option value="تمليك">تمليك</option>
+            <option value="إيجار قديم">إيجار قديم (مشاهرة)</option>
+            <option value="إيجار جديد">إيجار جديد</option>
+          </select>
+          <label class="flex items-center gap-1.5 text-xs font-bold text-teal-800 bg-teal-50 border border-teal-200 rounded-xl px-3 py-2 cursor-pointer">
+            <input id="filter-mental-only" type="checkbox" /> المجلس القومي للصحة النفسية فقط
+          </label>
           <span id="fac-top-count" class="px-3 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 text-xs sm:text-sm font-extrabold">إجمالي المطابق: 0</span>
         </div>
         <button id="btn-new-facility" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800 transition">
@@ -172,12 +196,29 @@
         <div class="flex flex-wrap gap-2">
           <button id="btn-print-inspections" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-50">طباعة / PDF</button>
           <button id="btn-new-plan" type="button" class="hidden px-4 py-2 rounded-xl bg-indigo-700 text-white text-xs sm:text-sm font-bold hover:bg-indigo-800">+ إضافة للخطة</button>
+          <button id="btn-gen-plan" type="button" class="hidden px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs sm:text-sm font-bold hover:bg-emerald-800">⚡ توليد خطة أسبوعية</button>
           <button id="btn-new-complaint" type="button" class="hidden px-4 py-2 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-bold hover:bg-amber-700">+ تسجيل شكوى</button>
           <button id="btn-new-inspection" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800">+ تسجيل مرور جديد</button>
         </div>
       </div>
 
       <div id="inspections-list" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 3B: Endorsements & Decisions (التأشيرات والقرارات) -->
+    <section id="tab-decisions" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" data-dec-view="endorsements" class="dec-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 text-white">بانتظار التأشيرة</button>
+          <button type="button" data-dec-view="closures" class="dec-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">قرارات الغلق والفتح (د. أماني)</button>
+          <button type="button" data-dec-view="revocations" class="dec-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">إلغاء الترخيص (نهائي)</button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-new-closure" type="button" class="px-4 py-2 rounded-xl bg-rose-700 text-white text-xs sm:text-sm font-bold hover:bg-rose-800">+ تسجيل قرار غلق / فتح</button>
+          <button id="btn-new-revocation" type="button" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs sm:text-sm font-bold hover:bg-slate-900">+ تسجيل إلغاء ترخيص</button>
+        </div>
+      </div>
+      <div id="decisions-list" class="space-y-3"></div>
     </section>
 
     <!-- TAB 4: Correspondence (Rania's Green Archive + 48h Alerts + Entities) -->
@@ -209,6 +250,32 @@
         <button id="btn-new-request" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800">+ طلب معاينة جديد</button>
       </div>
       <div id="licensing-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- TAB 5B: Technical KPIs (مؤشرات الأداء الفنية) -->
+    <section id="tab-kpis" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">مؤشرات الأداء الفنية — إدارة العلاج الحر بالإسكندرية</h2>
+          <p class="text-xs text-slate-500">إحصائيات المرورات، قرارات الغلق والفتح، الشكاوى، وإجمالي المنشآت حسب الفترة.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="kpi-year" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white">
+            <option value="all">كل السنوات</option>
+            <option value="2026" selected>2026</option>
+            <option value="2025">2025</option>
+          </select>
+          <select id="kpi-month" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white">
+            <option value="all">كل الشهور (سنوي)</option>
+            <option value="01">يناير</option><option value="02">فبراير</option><option value="03">مارس</option>
+            <option value="04">أبريل</option><option value="05">مايو</option><option value="06">يونيو</option>
+            <option value="07">يوليو</option><option value="08">أغسطس</option><option value="09">سبتمبر</option>
+            <option value="10">أكتوبر</option><option value="11">نوفمبر</option><option value="12">ديسمبر</option>
+          </select>
+        </div>
+      </div>
+      <div id="kpi-cards-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+      <div id="kpi-breakdown-box" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"></div>
     </section>
 
     <!-- TAB 6: Dashboard, Green Management & Security Audit -->
@@ -283,7 +350,7 @@
       sbUrl: '',
       sbKey: '',
       parsedAccountsCsv: [],
-      insView: 'reports',
+      insView: 'reports', decView: 'endorsements', closureDecisions: [], licenseRevocations: [], corrChangeRequests: [],
       govEntities: [
         { id: 'tax', name: 'الضرائب', subs: ['مأمورية الضرائب العامة', 'ضرائب المبيعات والقيمة المضافة', 'ضرائب المهن الحرة'] },
         { id: 'ins', name: 'التأمينات الاجتماعية', subs: ['قطاع القطاع العام والخاص', 'سيارات ومعاشات'] },
@@ -502,15 +569,23 @@
         } else {
           btnManage.classList.add('hidden');
         }
+        const btnSync = document.getElementById('btn-sync-excel');
+        if (btnSync) {
+          if (state.role === 'director' || state.role === 'deputy') btnSync.classList.remove('hidden');
+          else btnSync.classList.add('hidden');
+        }
         const shortUser = (state.currentUser.email || '').replace('@elaghor.local', '');
         emailBadge.textContent = state.fullName ? `${state.fullName} (${shortUser})` : shortUser;
         emailBadge.classList.remove('hidden');
         roleSel.disabled = true;
         document.getElementById('role-select-wrap').classList.add('hidden');
         document.getElementById('public-login-banner').classList.add('hidden');
+        document.getElementById('main-nav').classList.remove('hidden');
         document.getElementById('btn-voice-search').classList.remove('hidden');
+        document.getElementById('btn-external-agent').classList.remove('hidden');
+        document.getElementById('btn-agent-settings').classList.remove('hidden');
         document.getElementById('search-panel-title').textContent = 'الاستعلام الذكي عن المنشآت وطلبات الترخيص';
-        document.getElementById('search-panel-desc').textContent = 'ابحثي بالاسم، العنوان، رقم الرخصة، الكود الموحد، أو اسم المدير الفني (أو بالبحث الصوتي).';
+        document.getElementById('search-panel-desc').textContent = 'ابحثي بالاسم، العنوان، رقم الرخصة، الكود الموحد، التخصص، أو اسم المدير الفني (أو بالبحث الصوتي).';
       } else if (state.liveMode) {
         btnAuth.textContent = 'تسجيل الدخول';
         btnAuth.classList.remove('hidden');
@@ -519,8 +594,18 @@
         emailBadge.classList.add('hidden');
         roleSel.disabled = false;
         document.getElementById('role-select-wrap').classList.add('hidden');
-        document.getElementById('public-login-banner').classList.remove('hidden');
-        document.getElementById('btn-voice-search').classList.add('hidden');
+        document.getElementById('public-login-banner').classList.add('hidden');
+        document.getElementById('main-nav').classList.add('hidden');
+        document.getElementById('btn-voice-search').classList.remove('hidden');
+        document.getElementById('btn-external-agent').classList.add('hidden');
+        document.getElementById('btn-agent-settings').classList.add('hidden');
+        document.getElementById('search-panel-title').textContent = 'بوابة الاستعلام العام';
+        document.getElementById('search-panel-desc').textContent = '';
+        document.getElementById('search-count-hint').textContent = '';
+        document.getElementById('quick-search-results').innerHTML = '';
+        if (state.activeTab !== 'search') switchTab('search');
+        const btnSyncHide = document.getElementById('btn-sync-excel');
+        if (btnSyncHide) btnSyncHide.classList.add('hidden');
         document.getElementById('search-panel-title').textContent = 'الاستعلام العام عن تراخيص المنشآت';
         document.getElementById('search-panel-desc').textContent = 'أدخل اسم المنشأة لمعرفة نوعها وموقف الترخيص فقط.';
       } else {
@@ -699,6 +784,8 @@
       if (state.activeTab === 'inspections') renderInspections();
       if (state.activeTab === 'correspondence') renderCorrespondence();
       if (state.activeTab === 'licensing') renderLicensing();
+      if (state.activeTab === 'decisions') renderDecisions();
+      if (state.activeTab === 'kpis') renderKPIs();
       if (state.activeTab === 'dashboard') renderDashboard();
     }
 
@@ -736,8 +823,13 @@
 
       // PUBLIC MODE (Not logged in)
       if (state.liveMode && !state.currentUser) {
+        if (!q) {
+          hintEl.textContent = '';
+          container.innerHTML = '';
+          return;
+        }
         if (q.length < 2) {
-          hintEl.textContent = 'اكتب حرفين على الأقل للبحث في السجل العام للمنشآت.';
+          hintEl.textContent = 'اكتب حرفين على الأقل للبحث.';
           container.innerHTML = '';
           return;
         }
@@ -771,11 +863,25 @@
           matches = (data || []).map(mapDbFacility);
           hintEl.textContent = `إجمالي المنشآت المسجلة: ${(count || 0).toLocaleString()} منشأة — اكتب الاسم أو العنوان أو رقم الرخصة للبحث الذكي`;
         } else {
-          const { data: rpcData, error: rpcErr } = await state.supabaseClient.rpc('smart_search_all', { q });
+          const parsedQ = smartParseQuery(q);
+          const searchQ = parsedQ || q;
+          const { data: rpcData, error: rpcErr } = await state.supabaseClient.rpc('smart_search_all', { q: searchQ });
           if (!rpcErr && rpcData) {
             matches = (rpcData.facilities || []).map(mapDbFacility);
             reqMatches = rpcData.requests || [];
-            hintEl.textContent = `تم العثور على ${matches.length} منشأة و ${reqMatches.length} طلب ترخيص`;
+            // Fallback: if multi-word query got 0 hits, try longest meaningful keyword
+            if (!matches.length && !reqMatches.length && searchQ.includes(' ')) {
+              const tokens = searchQ.split(/\s+/).filter(w => w.length >= 3).sort((a, b) => b.length - a.length);
+              if (tokens.length) {
+                const { data: retryData } = await state.supabaseClient.rpc('smart_search_all', { q: tokens[0] });
+                if (retryData) {
+                  matches = (retryData.facilities || []).map(mapDbFacility);
+                  reqMatches = retryData.requests || [];
+                }
+              }
+            }
+            const note = (parsedQ && parsedQ !== q) ? ` (تم فهم البحث كـ: «${parsedQ}»)` : '';
+            hintEl.textContent = `تم العثور على ${matches.length} منشأة و ${reqMatches.length} طلب ترخيص${note}`;
           } else {
             const safeQ = q.replace(/,/g, ' ');
             const { data } = await state.supabaseClient.from('facilities').select('*')
@@ -792,13 +898,29 @@
         hintEl.textContent = `الوضع التجريبي: ${matches.length} نتيجة`;
       }
 
+      const extBox = document.getElementById('external-agent-box');
       if (!matches.length && !reqMatches.length) {
+        const cleanLabel = smartParseQuery(q) || q;
+        const gUrl = 'https://www.google.com/search?q=' + encodeURIComponent(cleanLabel + ' الاسكندرية');
+        const mUrl = 'https://www.google.com/maps/search/' + encodeURIComponent(cleanLabel + ' الاسكندرية');
+        const fbUrl = 'https://www.facebook.com/search/top?q=' + encodeURIComponent(cleanLabel);
         container.innerHTML = `
           <div class="col-span-full bg-white rounded-2xl border border-rose-200 p-6 text-center space-y-3">
-            <p class="text-sm font-extrabold text-rose-800">لم يُستدل على «${q}» في قاعدة بيانات التراخيص أو طلبات الترخيص.</p>
-            <p class="text-xs text-slate-500">يمكنك مراجعة العنوان أو تسجيلها كمنشأة غير مرخصة لإدراجها في حملات الضبط.</p>
+            <p class="text-sm font-extrabold text-rose-800">لم يُستدل على «${escapeHtml(cleanLabel)}» في قاعدة بيانات التراخيص أو طلبات الترخيص.</p>
+            <p class="text-xs text-slate-500">يمكنك البحث عنها خارجياً الآن في جوجل وخرائط جوجل أو تسجيلها كمنشأة غير مرخصة:</p>
+            <div class="flex flex-wrap justify-center gap-2 pt-1">
+              <a href="${gUrl}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">🔍 بحث جوجل</a>
+              <a href="${mUrl}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">📍 خرائط جوجل</a>
+              <a href="${fbUrl}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">📘 فيسبوك</a>
+              <button type="button" onclick="runExternalAgentSearch()" class="px-3.5 py-2 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold hover:bg-amber-200">🤖 استعلام الوكيل الذكي</button>
+            </div>
           </div>`;
+        if (extBox && localStorage.getItem('elaghor_gemini_key')) {
+          runExternalAgentSearch(cleanLabel);
+        }
         return;
+      } else if (extBox) {
+        extBox.classList.add('hidden');
       }
 
       const dirCounts = {};
@@ -848,6 +970,9 @@
     async function renderFacilities() {
       const tFilter = document.getElementById('filter-type').value;
       const sFilter = document.getElementById('filter-status').value;
+      const spFilter = (document.getElementById('filter-specialty')?.value || '').trim();
+      const cFilter = document.getElementById('filter-contract')?.value || 'ALL';
+      const mhOnly = document.getElementById('filter-mental-only')?.checked || false;
       const tbody = document.getElementById('facilities-tbody');
       const btnNew = document.getElementById('btn-new-facility');
       btnNew.style.display = canEditCore() ? 'inline-block' : 'none';
@@ -859,6 +984,9 @@
         let q = state.supabaseClient.from('facilities').select('*', { count: 'exact' });
         if (tFilter !== 'ALL') q = q.eq('facility_type_code', tFilter);
         if (sFilter !== 'ALL') q = q.eq('status', sFilter);
+        if (spFilter) q = q.ilike('specialty', '%' + spFilter + '%');
+        if (cFilter !== 'ALL') q = q.eq('contract_type', cFilter);
+        if (mhOnly) q = q.not('mental_health_code', 'is', null);
         const { data, count } = await q.order('permanent_code', { ascending: true }).range(from, to);
         rows = (data || []).map(mapDbFacility);
         state.facTotalCount = count || 0;
@@ -887,9 +1015,12 @@
 
       tbody.innerHTML = rows.map(f => {
         const code = f.permanent_code || f.temp_code || '—';
-        const upgradeBtn = (canEditCore() && !f.permanent_code)
-          ? `<button type="button" data-license-facility="${f.id}" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 font-bold hover:bg-emerald-100 text-xs">إصدار رخصة وكود دائم</button>`
-          : `<button type="button" data-open-facility="${f.id}" class="px-2 py-1 rounded bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 text-xs">تفاصيل</button>`;
+        const editBtn = canEditCore()
+          ? `<button type="button" data-edit-facility="${f.id}" class="px-2 py-1 rounded bg-amber-50 text-amber-800 font-bold hover:bg-amber-100 text-xs">✏️ تعديل</button>`
+          : '';
+        const dossierBtn = `<button type="button" data-open-dossier="${f.id}" class="px-2 py-1 rounded bg-teal-50 text-teal-800 font-bold hover:bg-teal-100 text-xs">📁 الملف</button>`;
+        const detailsBtn = `<button type="button" data-open-facility="${f.id}" class="px-2 py-1 rounded bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 text-xs">تفاصيل</button>`;
+        const upgradeBtn = `<div class="flex flex-wrap gap-1">${detailsBtn}${dossierBtn}${editBtn}</div>`;
         return `
           <tr class="hover:bg-slate-50">
             <td class="px-4 py-3 font-mono font-bold text-slate-800">${code}</td>
@@ -1272,20 +1403,46 @@
             <select id="nf-type" class="w-full border rounded-xl px-3 py-2">${opts}</select></div>
           <div><label class="block text-xs font-bold mb-1">اسم المنشأة</label>
             <input id="nf-name" required class="w-full border rounded-xl px-3 py-2" placeholder="اسم المستشفى أو العيادة" /></div>
-          <div><label class="block text-xs font-bold mb-1">الحالة</label>
-            <select id="nf-status" class="w-full border rounded-xl px-3 py-2">
-              <option value="تحت الترخيص">تحت الترخيص (يأخذ رقم طلب مؤقت)</option>
-              <option value="مرخص ساري">مرخص ساري (يُصرف كود دائم فوراً)</option>
-              <option value="غير مرخص">غير مرخص (يأخذ كود ضبط مؤقت)</option>
-              <option value="قيد البحث">قيد البحث</option>
-              <option value="ملغى الترخيص">ملغى الترخيص</option>
-            </select></div>
-          <div><label class="block text-xs font-bold mb-1">رقم الرخصة (إن وجد)</label>
-            <input id="nf-license" class="w-full border rounded-xl px-3 py-2" placeholder="مثال: 205/2026" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs font-bold mb-1">الحالة</label>
+              <select id="nf-status" class="w-full border rounded-xl px-3 py-2 text-xs">
+                <option value="مرخص ساري">مرخص ساري (يُصرف كود دائم)</option>
+                <option value="غير مرخص">غير مرخص (كود ضبط مؤقت)</option>
+                <option value="ملغى الترخيص">ملغى الترخيص (للأرقام الفارغة/الملغاة)</option>
+                <option value="قيد البحث">قيد البحث</option>
+              </select></div>
+            <div><label class="block text-xs font-bold mb-1">التخصص</label>
+              <input id="nf-specialty" class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="جلدية، طب نفسي..." /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs font-bold mb-1">رقم الرخصة</label>
+              <input id="nf-license" class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="مثال: 205/2026" /></div>
+            <div><label class="block text-xs font-bold mb-1">تاريخ الترخيص</label>
+              <input id="nf-license-date" type="date" class="w-full border rounded-xl px-3 py-2 text-xs" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs font-bold mb-1">صاحب المنشأة (المالك)</label>
+              <input id="nf-owner" class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="الاسم" /></div>
+            <div><label class="block text-xs font-bold mb-1">تليفون المالك</label>
+              <input id="nf-owner-phone" class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="01..." /></div>
+          </div>
           <div><label class="block text-xs font-bold mb-1">اسم المدير الفني</label>
-            <input id="nf-director" required class="w-full border rounded-xl px-3 py-2" placeholder="د. ..." /></div>
-          <div><label class="block text-xs font-bold mb-1">العنوان</label>
-            <input id="nf-address" required class="w-full border rounded-xl px-3 py-2" /></div>
+            <input id="nf-director" required class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="د. ..." /></div>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="block text-xs font-bold mb-1">قسم الشرطة</label>
+              <input id="nf-police" class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="سيدي جابر..." /></div>
+            <div><label class="block text-xs font-bold mb-1">الحي</label>
+              <input id="nf-district" class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="شرق / وسط..." /></div>
+            <div><label class="block text-xs font-bold mb-1">نوع العقد</label>
+              <select id="nf-contract" class="w-full border rounded-xl px-3 py-2 text-xs">
+                <option value="">—</option>
+                <option value="تمليك">تمليك</option>
+                <option value="إيجار قديم">إيجار قديم (مشاهرة)</option>
+                <option value="إيجار جديد">إيجار جديد</option>
+              </select></div>
+          </div>
+          <div><label class="block text-xs font-bold mb-1">العنوان التفصيلي</label>
+            <input id="nf-address" required class="w-full border rounded-xl px-3 py-2 text-xs" /></div>
           <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold hover:bg-teal-800">حفظ وتوليد الكود تلقائياً</button>
         </form>`);
     }
@@ -1516,21 +1673,101 @@
       });
       document.getElementById('btn-banner-login').addEventListener('click', openLoginModal);
 
-      document.getElementById('btn-voice-search').addEventListener('click', () => {
+      let activeRec = null;
+      let voiceSilenceTimer = null;
+      const btnVoice = document.getElementById('btn-voice-search');
+
+      btnVoice.addEventListener('click', () => {
+        if (activeRec) {
+          activeRec.stop();
+          return;
+        }
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) { showToast('المتصفح لا يدعم البحث الصوتي — استخدمي Chrome أو Edge', 'error'); return; }
+
         const rec = new SR();
         rec.lang = 'ar-EG';
-        rec.interimResults = false;
-        showToast('تحدثي الآن... (جاري الاستماع)');
-        rec.onresult = (ev) => {
-          const text = ev.results[0][0].transcript;
-          document.getElementById('quick-search-input').value = text;
-          renderQuickSearch();
+        rec.continuous = true;
+        rec.interimResults = true;
+        activeRec = rec;
+
+        let finalTranscript = '';
+        btnVoice.textContent = '🔴 إيقاف والبحث';
+        btnVoice.classList.remove('bg-teal-50', 'text-teal-800');
+        btnVoice.classList.add('bg-rose-600', 'text-white');
+        showToast('تحدثي براحتك... سيتوقف تلقائياً بعد 4 ثوانٍ من الصمت');
+
+        const resetSilence = () => {
+          clearTimeout(voiceSilenceTimer);
+          voiceSilenceTimer = setTimeout(() => {
+            if (activeRec) activeRec.stop();
+          }, 4000);
         };
-        rec.onerror = () => showToast('تعذر التقاط الصوت، حاولي مرة أخرى', 'error');
+        resetSilence();
+
+        rec.onresult = (ev) => {
+          resetSilence();
+          let interim = '';
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const t = ev.results[i][0].transcript;
+            if (ev.results[i].isFinal) finalTranscript += ' ' + t;
+            else interim += t;
+          }
+          const combined = (finalTranscript + ' ' + interim).trim();
+          document.getElementById('quick-search-input').value = combined;
+        };
+
+        rec.onerror = (e) => {
+          clearTimeout(voiceSilenceTimer);
+          activeRec = null;
+          btnVoice.textContent = '🎤 بحث صوتي';
+          btnVoice.classList.add('bg-teal-50', 'text-teal-800');
+          btnVoice.classList.remove('bg-rose-600', 'text-white');
+          if (e.error !== 'aborted' && e.error !== 'no-speech') {
+            showToast('تعذر التقاط الصوت، حاولي مرة أخرى', 'error');
+          }
+        };
+
+        rec.onend = () => {
+          clearTimeout(voiceSilenceTimer);
+          activeRec = null;
+          btnVoice.textContent = '🎤 بحث صوتي';
+          btnVoice.classList.add('bg-teal-50', 'text-teal-800');
+          btnVoice.classList.remove('bg-rose-600', 'text-white');
+          const rawVal = (document.getElementById('quick-search-input').value || '').trim();
+          if (rawVal) {
+            const cleaned = smartParseQuery(rawVal);
+            if (cleaned && cleaned !== rawVal) {
+              document.getElementById('quick-search-input').value = cleaned;
+            }
+            renderQuickSearch();
+          }
+        };
+
         rec.start();
       });
+
+      document.getElementById('btn-external-agent').addEventListener('click', () => runExternalAgentSearch());
+      document.getElementById('btn-agent-settings').addEventListener('click', () => {
+        document.getElementById('input-gemini-key').value = localStorage.getItem('elaghor_gemini_key') || '';
+        document.getElementById('agent-settings-modal').classList.remove('hidden');
+      });
+      document.getElementById('btn-save-agent-key').addEventListener('click', () => {
+        const val = (document.getElementById('input-gemini-key').value || '').trim();
+        if (val) localStorage.setItem('elaghor_gemini_key', val);
+        else localStorage.removeItem('elaghor_gemini_key');
+        document.getElementById('agent-settings-modal').classList.add('hidden');
+        showToast('تم حفظ إعدادات الوكيل الذكي');
+      });
+
+      const btnSyncOpen = document.getElementById('btn-sync-excel');
+      if (btnSyncOpen) {
+        btnSyncOpen.addEventListener('click', () => {
+          document.getElementById('sync-progress-box').classList.add('hidden');
+          document.getElementById('excel-sync-modal').classList.remove('hidden');
+        });
+      }
+      document.getElementById('btn-run-excel-sync').addEventListener('click', runExcelSelfServiceSync);
 
       document.querySelectorAll('.ins-view-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1952,6 +2189,747 @@
       updateNavVisibility();
       initSupabaseFromConfig();
     });
+
+    function smartParseQuery(raw) {
+      if (!raw) return '';
+      let s = String(raw).trim();
+      const enMap = {
+        'recovery': 'ريكفري', 'new way': 'نيو واي', 'newway': 'نيو واي',
+        'new life': 'نيو لايف', 'newlife': 'نيو لايف', 'promise': 'بروميس',
+        'kings': 'كنجز', 'schema': 'اسكيما', 'selfie power': 'سيلفي باور',
+        'royal': 'رويال', 'future': 'المستقبل', 'hope': 'الامل',
+        'clinic': 'عيادة', 'center': 'مركز', 'hospital': 'مستشفى',
+        'lab': 'معمل', 'laboratory': 'معمل', 'scan': 'اشعة', 'radiology': 'اشعة',
+        'optical': 'بصريات', 'optics': 'بصريات', 'alexandria': 'اسكندرية',
+        'smouha': 'سموحة', 'miami': 'ميامي', 'agamy': 'العجمي', 'agami': 'العجمي',
+        'bitash': 'البيطاش', 'borg el arab': 'برج العرب', 'gleem': 'جليم',
+        'loran': 'لوران', 'sidi bishr': 'سيدي بشر', 'montaza': 'المنتزه',
+        'moharam bek': 'محرم بك', 'mandara': 'المندرة'
+      };
+      const lower = s.toLowerCase();
+      for (const [en, ar] of Object.entries(enMap)) {
+        if (lower.includes(en)) {
+          s = s.replace(new RegExp(en, 'gi'), ar);
+        }
+      }
+      const fillers = [
+        'عايزه ادور على', 'عايزة أدور على', 'عايز ادور على', 'محتاجه ادور على', 'محتاجة أدور على',
+        'دوري على', 'دور على', 'ابحث عن', 'ابحثي عن', 'هاتلي', 'طلع لي', 'طلعلي', 'شوفلي',
+        'عايزه اعرف', 'عايزة أعرف', 'عايزة', 'عايزه', 'عايز', 'محتاجة', 'محتاجه',
+        'لو سمحت', 'من فضلك', 'ممكن', 'موقف', 'رقم ترخيص', 'ترخيص رقم', 'عنوان', 'بتاع', 'بتاعة'
+      ];
+      fillers.forEach(f => {
+        s = s.replace(new RegExp('(^|\\s)' + f + '(?=\\s|$)', 'gi'), ' ');
+      });
+      return s.replace(/\s+/g, ' ').trim();
+    }
+
+    async function runExternalAgentSearch(customQ) {
+      const q = (customQ || smartParseQuery(document.getElementById('quick-search-input').value || '') || '').trim();
+      if (!q) { showToast('اكتبي اسم المنشأة أو العنوان أولاً', 'error'); return; }
+      const box = document.getElementById('external-agent-box');
+      if (!box) return;
+      box.classList.remove('hidden');
+
+      const gUrl = 'https://www.google.com/search?q=' + encodeURIComponent(q + ' الاسكندرية');
+      const mUrl = 'https://www.google.com/maps/search/' + encodeURIComponent(q + ' الاسكندرية');
+      const fbUrl = 'https://www.facebook.com/search/top?q=' + encodeURIComponent(q);
+
+      const apiKey = localStorage.getItem('elaghor_gemini_key');
+      if (!apiKey) {
+        box.innerHTML = `
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="font-extrabold text-indigo-900">🌐 روابط البحث الخارجي عن «${escapeHtml(q)}»</span>
+            <button type="button" onclick="document.getElementById('btn-agent-settings').click()" class="text-xs text-indigo-700 underline font-bold">تفعيل البحث التلقائي بالذكاء الاصطناعي (مفتاح مجاني)</button>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <a href="${gUrl}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">🔍 جوجل</a>
+            <a href="${mUrl}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">📍 خرائط جوجل</a>
+            <a href="${fbUrl}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">📘 فيسبوك</a>
+          </div>`;
+        return;
+      }
+
+      box.innerHTML = `<div class="text-xs font-bold text-indigo-800">🤖 جاري بحث الوكيل الذكي في جوجل وخرائط جوجل عن «${escapeHtml(q)}»...</div>`;
+      try {
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `أنت وكيل بحث ميداني لإدارة العلاج الحر بالإسكندرية. ابحث عن هذه المنشأة الطبية أو العنوان في الإسكندرية: "${q}". اذكر بإيجاز بالعربية: هل توجد معلومات عنها (الاسم، العنوان، التخصص، أرقام التواصل أو صفحة فيسبوك/خرائط جوجل)؟` }] }],
+            tools: [{ google_search: {} }]
+          })
+        });
+        const data = await resp.json();
+        const answer = data?.candidates?.[0]?.content?.parts?.map(p => p.text).filter(Boolean).join('\n') || 'لم يتم العثور على تفاصيل إضافية.';
+        const chunks = data?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+        const linksHtml = chunks.filter(c => c.web?.uri).slice(0, 4).map(c =>
+          `<a href="${c.web.uri}" target="_blank" rel="noopener" class="inline-block px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-indigo-800 text-xs font-bold hover:bg-indigo-100">${escapeHtml(c.web.title || 'مصدر')}</a>`
+        ).join(' ');
+        box.innerHTML = `
+          <div class="font-extrabold text-indigo-900 text-xs">🤖 نتائج الوكيل الذكي من الإنترنت عن «${escapeHtml(q)}»:</div>
+          <div class="text-xs text-slate-800 whitespace-pre-line leading-relaxed bg-white rounded-lg p-3 border border-indigo-100">${escapeHtml(answer)}</div>
+          <div class="flex flex-wrap gap-2 pt-1">${linksHtml}
+            <a href="${mUrl}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">📍 خرائط جوجل</a>
+          </div>`;
+      } catch (err) {
+        box.innerHTML = `<div class="text-xs text-rose-700 font-bold">تعذر الاتصال بالوكيل الذكي — يمكنك استخدام روابط البحث المباشر: <a href="${gUrl}" target="_blank" class="underline">جوجل</a> | <a href="${mUrl}" target="_blank" class="underline">الخرائط</a></div>`;
+      }
+    }
+
+    function normalizeExcelDate(val) {
+      if (!val) return null;
+      if (val instanceof Date && !isNaN(val)) return val.toISOString().slice(0, 10);
+      if (typeof val === 'number') {
+        const d = new Date(Math.round((val - 25569) * 86400 * 1000));
+        if (!isNaN(d)) return d.toISOString().slice(0, 10);
+      }
+      const s = String(val).trim();
+      const m1 = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (m1) return `${m1[1]}-${m1[2].padStart(2,'0')}-${m1[3].padStart(2,'0')}`;
+      const m2 = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+      if (m2) return `${m2[3]}-${m2[2].padStart(2,'0')}-${m2[1].padStart(2,'0')}`;
+      return null;
+    }
+
+    async function runExcelSelfServiceSync() {
+      if (!state.liveMode || !state.supabaseClient || !state.currentUser) {
+        showToast('يجب تسجيل الدخول والربط بـ Supabase أولاً', 'error'); return;
+      }
+      if (typeof XLSX === 'undefined') {
+        showToast('مكتبة قراءة الإكسل قيد التحميل، حاولي بعد ثوانٍ', 'error'); return;
+      }
+      const fileInput = document.getElementById('sync-excel-file');
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) { showToast('اختاري ملف الإكسل أو CSV أولاً', 'error'); return; }
+
+      const target = document.getElementById('sync-target-table').value;
+      const box = document.getElementById('sync-progress-box');
+      const txt = document.getElementById('sync-progress-text');
+      const btn = document.getElementById('btn-run-excel-sync');
+      box.classList.remove('hidden');
+      btn.disabled = true;
+      txt.textContent = 'جاري قراءة الملف...';
+
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+        let sheetName = wb.SheetNames[0];
+        if (target === 'licensing_requests' && wb.SheetNames.includes('Website')) sheetName = 'Website';
+        if (target === 'facilities' && wb.SheetNames.includes('New Database')) sheetName = 'New Database';
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
+        if (!rows.length) { throw new Error('الملف فارغ'); }
+
+        if (target === 'licensing_requests') {
+          txt.textContent = `تمت قراءة ${rows.length} طلب. جاري المطابقة مع قاعدة البيانات...`;
+          const { data: existing, error: exErr } = await state.supabaseClient.from('licensing_requests').select('id, request_number, status');
+          if (exErr) throw exErr;
+          const byReqNo = new Map();
+          (existing || []).forEach(r => { if (r.request_number) byReqNo.set(String(r.request_number).trim(), r); });
+
+          const toInsert = [];
+          const toUpdate = [];
+          for (const r of rows) {
+            const reqNo = String(r['رقم الطلب'] || r['request_number'] || '').trim();
+            if (!reqNo) continue;
+            const payload = {
+              request_number: reqNo,
+              service_type: String(r['نوع الخدمة'] || r['service_type'] || '').trim() || null,
+              license_number: String(r['رقم الترخيص'] || r['license_number'] || '').trim() || null,
+              facility_name: String(r['اسم المنشأة'] || r['facility_name'] || '').trim() || null,
+              facility_type_code: String(r['نوع المنشأة'] || r['facility_type_code'] || '').trim() || null,
+              request_date: normalizeExcelDate(r['تاريخ الطلب'] || r['request_date']),
+              status: String(r['الحالة'] || r['الموقف'] || r['status'] || '').trim() || null,
+              applicant_name: String(r['مقدم الطلب'] || r['applicant_name'] || '').trim() || null
+            };
+            const found = byReqNo.get(reqNo);
+            if (found) {
+              if (found.status !== payload.status) toUpdate.push({ id: found.id, payload });
+            } else {
+              toInsert.push(payload);
+            }
+          }
+
+          let updated = 0, inserted = 0;
+          for (const item of toUpdate) {
+            await state.supabaseClient.from('licensing_requests').update(item.payload).eq('id', item.id);
+            updated++;
+            if (updated % 20 === 0) txt.textContent = `جاري تحديث ${updated} / ${toUpdate.length} طلب...`;
+          }
+          for (let i = 0; i < toInsert.length; i += 100) {
+            const chunk = toInsert.slice(i, i + 100);
+            const { error: insErr } = await state.supabaseClient.from('licensing_requests').insert(chunk);
+            if (insErr) throw insErr;
+            inserted += chunk.length;
+            txt.textContent = `تم تحديث ${updated} طلب وإضافة ${inserted} طلب جديد...`;
+          }
+          txt.textContent = `✅ اكتمل التحديث بنجاح! تم تحديث ${updated} طلب، وإضافة ${inserted} طلب جديد.`;
+          showToast(`تم تحديث ${updated} وإضافة ${inserted} طلب`);
+          await loadLiveDatabase();
+        } else {
+          txt.textContent = `تمت قراءة ${rows.length} منشأة. جاري المطابقة...`;
+          const { data: existing, error: exErr } = await state.supabaseClient.from('facilities').select('id, permanent_code, status');
+          if (exErr) throw exErr;
+          const byCode = new Map();
+          (existing || []).forEach(r => { if (r.permanent_code) byCode.set(String(r.permanent_code).trim(), r); });
+
+          const toInsert = [];
+          const toUpdate = [];
+          for (const r of rows) {
+            const pCode = String(r['permanent_code'] || r['الكود الموحد'] || '').trim();
+            const name = String(r['name'] || r['اسم المنشأة'] || '').trim();
+            if (!name) continue;
+            const payload = {
+              permanent_code: pCode || null,
+              facility_type_code: String(r['facility_type_code'] || r['نوع المنشأة'] || 'CLN').trim(),
+              name,
+              status: String(r['status'] || r['موقف الترخيص'] || r['الموقف'] || 'مرخص ساري').trim(),
+              license_number: String(r['license_number'] || r['رقم الترخيص'] || '').trim() || null,
+              license_date: normalizeExcelDate(r['license_date'] || r['تاريخ الترخيص']),
+              specialty: String(r['specialty'] || r['التخصص'] || '').trim() || null,
+              technical_director: String(r['technical_director'] || r['المدير الفني'] || '').trim() || null,
+              address: String(r['address'] || r['العنوان'] || '').trim() || null
+            };
+            const found = pCode ? byCode.get(pCode) : null;
+            if (found) {
+              if (found.status !== payload.status) toUpdate.push({ id: found.id, payload });
+            } else if (pCode) {
+              toInsert.push(payload);
+            }
+          }
+          let updated = 0, inserted = 0;
+          for (const item of toUpdate) {
+            await state.supabaseClient.from('facilities').update(item.payload).eq('id', item.id);
+            updated++;
+          }
+          for (let i = 0; i < toInsert.length; i += 100) {
+            const chunk = toInsert.slice(i, i + 100);
+            const { error: insErr } = await state.supabaseClient.from('facilities').insert(chunk);
+            if (insErr) throw insErr;
+            inserted += chunk.length;
+          }
+          txt.textContent = `✅ اكتمل تحديث المنشآت! تم تحديث ${updated} منشأة وإضافة ${inserted} منشأة جديدة.`;
+          showToast(`تم تحديث ${updated} وإضافة ${inserted} منشأة`);
+          await loadLiveDatabase();
+        }
+      } catch (err) {
+        txt.textContent = '❌ حدث خطأ: ' + (err.message || err);
+        showToast('تعذر تحديث الملف: ' + (err.message || ''), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+
+    const DOC_TYPES_MAP = [
+      ['LIC', 'أصل الرخصة'],
+      ['SYN', 'تسجيل المنشأة بالنقابة + الإيصال'],
+      ['OWN', 'عقد تمليك / بيع'],
+      ['RNT', 'عقد إيجار موثق (بتاريخ انتهاء)'],
+      ['ENG', 'الرسم الهندسي المعتمد (استشارات هندسية)'],
+      ['BLD', 'رخصة البناء / نموذج بناء قبل 2008'],
+      ['FRM10', 'نموذج 10 تصالح'],
+      ['DST', 'موافقة / إفادة الحي'],
+      ['WSC', 'عقد النفايات / المحرقة (سنة)'],
+      ['WSL', 'ترخيص تداول النفايات الخطرة (5 سنين)'],
+      ['CVD', 'الحماية المدنية / الطفاية (بسيريال ومدة)'],
+      ['XRL', 'ترخيص الإدارة العامة والمكتب التنفيذي للأشعة'],
+      ['SGN', 'صورة اللافتة والروشتة والختم'],
+      ['PLG', 'تعهد تنفيذ الاشتراطات'],
+      ['TAX', 'البطاقة الضريبية'],
+      ['COM', 'السجل التجاري'],
+      ['UHI', 'حوالة التأمين الصحي الشامل'],
+      ['RSK', 'إيصال سداد صندوق المخاطر'],
+      ['CRM', 'صحيفة الحالة الجنائية (الفيش)'],
+      ['OTHER', 'أوراق زيادة / مرفقات إضافية']
+    ];
+
+    async function writeAuditLog(actionText, detailsText) {
+      if (!state.liveMode || !state.supabaseClient || !state.currentUser) return;
+      try {
+        await state.supabaseClient.from('audit_logs').insert({
+          user_id: state.currentUser.id,
+          user_email: state.currentUser.email,
+          action: actionText,
+          details: detailsText
+        });
+      } catch (_) {}
+    }
+
+    async function openEditFacilityModal(facId) {
+      let f = state.facilities.find(x => x.id === facId);
+      if (state.liveMode && state.supabaseClient) {
+        const { data } = await state.supabaseClient.from('facilities').select('*').eq('id', facId).single();
+        if (data) f = data;
+      }
+      if (!f) return;
+      const code = f.permanent_code || f.temp_code || '—';
+      openModal(`تعديل بيانات المنشأة (${code})`, `
+        <form id="form-edit-facility" data-fac-id="${f.id}" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block font-bold mb-1">اسم المنشأة</label>
+              <input id="ef-name" required value="${escapeHtml(f.name || '')}" class="w-full border rounded-xl px-3 py-2" /></div>
+            <div><label class="block font-bold mb-1">الحالة</label>
+              <select id="ef-status" class="w-full border rounded-xl px-3 py-2">
+                ${['مرخص ساري','تحت الترخيص','غير مرخص','قيد البحث','ملغى الترخيص'].map(st => `<option value="${st}" ${f.status===st?'selected':''}>${st}</option>`).join('')}
+              </select></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="block font-bold mb-1">رقم الرخصة</label>
+              <input id="ef-lic" value="${escapeHtml(f.license_number || '')}" class="w-full border rounded-xl px-3 py-2" /></div>
+            <div><label class="block font-bold mb-1">تاريخ الترخيص</label>
+              <input id="ef-lic-date" type="date" value="${f.license_date || ''}" class="w-full border rounded-xl px-3 py-2" /></div>
+            <div><label class="block font-bold mb-1">التخصص</label>
+              <input id="ef-spec" value="${escapeHtml(f.specialty || '')}" class="w-full border rounded-xl px-3 py-2" /></div>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+            <div class="font-extrabold text-amber-900">تغيير / تحديث المدير الفني (يُحفظ في سجل التاريخ)</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="block font-bold mb-1">اسم المدير الفني</label>
+                <input id="ef-dir" value="${escapeHtml(f.technical_director || '')}" class="w-full border rounded-xl px-3 py-2 bg-white" /></div>
+              <div><label class="block font-bold mb-1">تاريخ استلام المدير الفني</label>
+                <input id="ef-dir-date" type="date" value="${f.director_start_date || ''}" class="w-full border rounded-xl px-3 py-2 bg-white" /></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block font-bold mb-1">صاحب المنشأة (المالك)</label>
+              <input id="ef-owner" value="${escapeHtml(f.owner_name || '')}" class="w-full border rounded-xl px-3 py-2" /></div>
+            <div><label class="block font-bold mb-1">تليفون المالك</label>
+              <input id="ef-owner-phone" value="${escapeHtml(f.owner_phone || '')}" class="w-full border rounded-xl px-3 py-2" /></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="block font-bold mb-1">قسم الشرطة</label>
+              <input id="ef-police" value="${escapeHtml(f.police_station || '')}" class="w-full border rounded-xl px-3 py-2" /></div>
+            <div><label class="block font-bold mb-1">الحي</label>
+              <input id="ef-district" value="${escapeHtml(f.district || '')}" class="w-full border rounded-xl px-3 py-2" /></div>
+            <div><label class="block font-bold mb-1">نوع العقد</label>
+              <select id="ef-contract" class="w-full border rounded-xl px-3 py-2">
+                <option value="">—</option>
+                <option value="تمليك" ${f.contract_type==='تمليك'?'selected':''}>تمليك</option>
+                <option value="إيجار قديم" ${f.contract_type==='إيجار قديم'?'selected':''}>إيجار قديم</option>
+                <option value="إيجار جديد" ${f.contract_type==='إيجار جديد'?'selected':''}>إيجار جديد</option>
+              </select></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block font-bold mb-1">تاريخ انتهاء الإيجار الجديد</label>
+              <input id="ef-contract-end" type="date" value="${f.contract_end_date || ''}" class="w-full border rounded-xl px-3 py-2" /></div>
+            <div><label class="block font-bold mb-1">كود المجلس القومي للصحة النفسية</label>
+              <input id="ef-mh" value="${escapeHtml(f.mental_health_code || '')}" class="w-full border rounded-xl px-3 py-2" /></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="block font-bold mb-1">عدد الأسرة</label>
+              <input id="ef-beds" type="number" value="${f.beds_count || 0}" class="w-full border rounded-xl px-3 py-2" /></div>
+            <div><label class="block font-bold mb-1">غرف العمليات</label>
+              <input id="ef-or" type="number" value="${f.operating_rooms_count || 0}" class="w-full border rounded-xl px-3 py-2" /></div>
+            <div><label class="block font-bold mb-1">وحدات الأسنان</label>
+              <input id="ef-dental" type="number" value="${f.dental_units_count || 0}" class="w-full border rounded-xl px-3 py-2" /></div>
+          </div>
+          <div class="flex flex-wrap gap-3 pt-1">
+            <label class="flex items-center gap-1 font-bold"><input id="ef-laser" type="checkbox" ${f.laser_permitted?'checked':''}/> مصرح بالليزر</label>
+            <label class="flex items-center gap-1 font-bold"><input id="ef-addict" type="checkbox" ${f.addiction_permitted?'checked':''}/> مصرح بعلاج الإدمان</label>
+            <label class="flex items-center gap-1 font-bold"><input id="ef-steril" type="checkbox" ${f.has_central_sterilization!==false?'checked':''}/> تعقيم مركزي</label>
+            <label class="flex items-center gap-1 font-bold"><input id="ef-his" type="checkbox" ${f.has_his?'checked':''}/> نظام HIS</label>
+          </div>
+          <div><label class="block font-bold mb-1">طريقة التعقيم (في حال عدم وجود تعقيم مركزي)</label>
+            <input id="ef-steril-method" value="${escapeHtml(f.sterilization_method || '')}" class="w-full border rounded-xl px-3 py-2" /></div>
+          <div><label class="block font-bold mb-1">العنوان</label>
+            <input id="ef-addr" value="${escapeHtml(f.address || '')}" class="w-full border rounded-xl px-3 py-2" /></div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold hover:bg-teal-800">حفظ التعديلات وتسجيلها في الأمان</button>
+        </form>`);
+    }
+
+    async function openElectronicDossierModal(facId) {
+      const f = state.facilities.find(x => x.id === facId);
+      if (!f) return;
+      const baseCode = f.permanent_code || f.temp_code || 'FAC';
+      let docs = [], staff = [], equip = [], logs = [];
+      if (state.liveMode && state.supabaseClient) {
+        const [dRes, sRes, eRes, lRes] = await Promise.all([
+          state.supabaseClient.from('facility_documents').select('*').eq('facility_id', facId).order('created_at', { ascending: false }),
+          state.supabaseClient.from('facility_staff').select('*').eq('facility_id', facId).order('created_at', { ascending: false }),
+          state.supabaseClient.from('facility_equipment').select('*').eq('facility_id', facId).order('created_at', { ascending: false }),
+          state.supabaseClient.from('facility_change_logs').select('*').eq('facility_id', facId).order('created_at', { ascending: false })
+        ]);
+        docs = dRes.data || []; staff = sRes.data || []; equip = eRes.data || []; logs = lRes.data || [];
+      }
+      const docOpts = DOC_TYPES_MAP.map(([c, label]) => `<option value="${c}">${c} — ${label}</option>`).join('');
+      openModal(`📁 الملف الإلكتروني: ${f.name} (${baseCode})`, `
+        <div class="space-y-4 text-xs">
+          <div class="p-3 rounded-xl bg-teal-50 border border-teal-200">
+            <div class="font-extrabold text-teal-900 mb-2">إضافة مستند جديد بتكويد موحد</div>
+            <form id="form-add-dossier-doc" data-fac-id="${facId}" data-base-code="${baseCode}" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select id="dd-type" class="border rounded-lg px-2 py-1.5 bg-white font-bold">${docOpts}</select>
+              <input id="dd-serial" placeholder="السيريال / رقم القيد الخارجي" class="border rounded-lg px-2 py-1.5 bg-white" />
+              <input id="dd-auth" placeholder="الجهة المصدرة (النقابة / الحي / الحماية المدنية...)" class="border rounded-lg px-2 py-1.5 bg-white" />
+              <input id="dd-url" placeholder="رابط الملف على OneDrive / Drive" class="border rounded-lg px-2 py-1.5 bg-white" />
+              <div class="flex items-center gap-1"><span class="text-[11px] text-slate-500">صدور:</span><input id="dd-issue" type="date" class="border rounded-lg px-2 py-1 bg-white flex-1" /></div>
+              <div class="flex items-center gap-1"><span class="text-[11px] text-slate-500">انتهاء:</span><input id="dd-exp" type="date" class="border rounded-lg px-2 py-1 bg-white flex-1" /></div>
+              <button type="submit" class="sm:col-span-2 py-2 rounded-lg bg-teal-700 text-white font-bold hover:bg-teal-800">+ حفظ المستند وتوليد الكود</button>
+            </form>
+          </div>
+          <div>
+            <div class="font-extrabold text-slate-800 mb-1.5">المستندات المسجلة (${docs.length})</div>
+            ${docs.length ? `<div class="space-y-1.5 max-h-40 overflow-y-auto">${docs.map(d => `
+              <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200">
+                <div><span class="font-mono font-extrabold text-teal-800">${d.doc_code}</span> — ${escapeHtml(d.doc_title)} ${d.external_serial ? `(قيد/سيريال: ${escapeHtml(d.external_serial)})` : ''} ${d.expiry_date ? `<span class="text-rose-700 font-bold">ينتهي: ${d.expiry_date}</span>` : ''}</div>
+                ${d.file_url ? `<a href="${escapeHtml(d.file_url)}" target="_blank" class="text-indigo-700 font-bold underline">فتح</a>` : ''}
+              </div>`).join('')}</div>` : '<div class="text-slate-400">لم تُرفع مستندات بعد.</div>'}
+          </div>
+          <div class="border-t pt-3">
+            <div class="font-extrabold text-slate-800 mb-1.5">الطاقم الطبي (${staff.length}) والتجهيزات (${equip.length}) وسجل التغييرات (${logs.length})</div>
+            ${logs.length ? `<div class="space-y-1 max-h-28 overflow-y-auto">${logs.map(l => `<div class="text-[11px] text-slate-600">• ${l.change_type}: من «${escapeHtml(l.old_value||'—')}» إلى «${escapeHtml(l.new_value||'—')}» (${l.effective_date || ''})</div>`).join('')}</div>` : '<div class="text-slate-400 text-[11px]">لا توجد تغييرات مسجلة بعد.</div>'}
+          </div>
+        </div>`);
+    }
+
+    function renderDecisions() {
+      const list = document.getElementById('decisions-list');
+      if (!list) return;
+      const canEndorse = ['director', 'deputy'].includes(state.role);
+      if (state.decView === 'endorsements') {
+        const pending = state.inspections.filter(i => !i.endorsement_action);
+        if (!pending.length) {
+          list.innerHTML = `<div class="bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">لا توجد تقارير مرور بانتظار التأشيرة حالياً.</div>`;
+          return;
+        }
+        list.innerHTML = pending.map(i => `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="font-extrabold text-slate-900">${escapeHtml(i.facility_name)} <span class="text-xs font-mono text-slate-500">(${i.inspection_code || i.report_code || '—'})</span></div>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">بانتظار التأشيرة</span>
+            </div>
+            <div class="text-xs text-slate-600">القائم بالمرور: ${escapeHtml(i.inspector_names || '—')} | المخالفات: ${escapeHtml(i.violations || 'لا توجد')}</div>
+            ${canEndorse ? `<button type="button" onclick="openEndorseModal('${i.id}')" class="px-3 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-bold hover:bg-teal-800">✍️ كتابة التأشيرة والتوجيه</button>` : ''}
+          </div>`).join('');
+      } else if (state.decView === 'closures') {
+        if (!state.closureDecisions.length) {
+          list.innerHTML = `<div class="bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">لا توجد قرارات غلق أو فتح مسجلة بعد.</div>`;
+          return;
+        }
+        list.innerHTML = state.closureDecisions.map(c => `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap justify-between gap-2">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${c.decision_type==='قرار غلق'?'bg-rose-100 text-rose-800':'bg-emerald-100 text-emerald-800'}">${c.decision_type} رقم ${c.decision_number} لسنة ${c.decision_year}</span>
+              <div class="font-extrabold text-slate-900 mt-1">${escapeHtml(c.facility_name)}</div>
+              <div class="text-xs text-slate-600">صدور: ${c.issue_date||'—'} | تنفيذ: ${c.execution_date||'لم ينفذ بعد'} ${c.grace_days ? `| مهلة: ${c.grace_days} يوم` : ''}</div>
+            </div>
+          </div>`).join('');
+      } else {
+        if (!state.licenseRevocations.length) {
+          list.innerHTML = `<div class="bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">لا توجد قرارات إلغاء ترخيص نهائي مسجلة بعد.</div>`;
+          return;
+        }
+        list.innerHTML = state.licenseRevocations.map(r => `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-white">إلغاء ترخيص نهائي (${r.revocation_source})</span>
+            <div class="font-extrabold text-slate-900 mt-1">${escapeHtml(r.facility_name)} — قرار ${r.decision_number||'—'} / ${r.decision_year||'—'}</div>
+            ${r.legal_opinion_text ? `<div class="text-xs text-indigo-800 mt-1">رأي الشؤون القانونية: ${escapeHtml(r.legal_opinion_text)}</div>` : ''}
+          </div>`).join('');
+      }
+    }
+
+    function openEndorseModal(insId) {
+      openModal('كتابة تأشيرة على تقرير المرور', `
+        <form id="form-endorse-ins" data-ins-id="${insId}" class="space-y-3 text-xs">
+          <div><label class="block font-bold mb-1">الإجراء / التوجيه</label>
+            <select id="end-action" class="w-full border rounded-xl px-3 py-2 font-bold">
+              <option value="إنذار ومهلة تلافي">إنذار ومهلة تلافي (يُدرج في إعادة المرور)</option>
+              <option value="غلق إداري">توجيه لقرار غلق إداري (د. أماني)</option>
+              <option value="إحالة للشؤون القانونية">إحالة للشؤون القانونية / إلغاء ترخيص</option>
+              <option value="حفظ">حفظ (مطابق)</option>
+            </select></div>
+          <div><label class="block font-bold mb-1">نص التأشيرة</label>
+            <textarea id="end-text" required rows="3" class="w-full border rounded-xl px-3 py-2" placeholder="اكتبي التأشيرة وتفاصيل المهلة أو الإجراء..."></textarea></div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold">اعتماد التأشيرة</button>
+        </form>`);
+    }
+
+    function renderKPIs() {
+      const grid = document.getElementById('kpi-cards-grid');
+      const box = document.getElementById('kpi-breakdown-box');
+      if (!grid || !box) return;
+      const yr = document.getElementById('kpi-year')?.value || 'all';
+      const mo = document.getElementById('kpi-month')?.value || 'all';
+      const matchPeriod = (dt) => {
+        if (!dt) return yr === 'all' && mo === 'all';
+        const s = String(dt).slice(0, 10);
+        if (yr !== 'all' && !s.startsWith(yr)) return false;
+        if (mo !== 'all' && s.slice(5, 7) !== mo) return false;
+        return true;
+      };
+      const insList = state.inspections.filter(i => matchPeriod(i.inspection_date || i.created_at));
+      const plannedCount = insList.filter(i => i.is_planned).length;
+      const closList = state.closureDecisions.filter(c => matchPeriod(c.issue_date));
+      const closureIssued = closList.filter(c => c.decision_type === 'قرار غلق').length;
+      const closureExec = closList.filter(c => c.decision_type === 'قرار غلق' && c.execution_date).length;
+      const reopenCount = closList.filter(c => c.decision_type === 'قرار فتح').length;
+      const revCount = state.licenseRevocations.filter(r => matchPeriod(r.decision_date)).length;
+      const compSolved = state.complaints.filter(c => c.status === 'تم الحل' && matchPeriod(c.created_at)).length;
+      const compOpen = state.complaints.filter(c => c.status !== 'تم الحل' && matchPeriod(c.created_at)).length;
+      const cards = [
+        ['إجمالي المرورات', insList.length, `مخطط: ${plannedCount} | غير مخطط: ${insList.length - plannedCount}`],
+        ['قرارات الغلق الصادرة', closureIssued, `تم تنفيذ الغلق: ${closureExec}`],
+        ['قرارات الفتح', reopenCount, 'بعد تلافي المخالفات'],
+        ['إلغاء الترخيص النهائي', revCount, 'بقرار أو بناءً على طلب'],
+        ['الشكاوى المحلولة', compSolved, `المتبقية: ${compOpen}`],
+        ['إجمالي منشآت الإسكندرية', state.facTotalCount || state.facilities.length, 'المسجلة في القاعدة']
+      ];
+      grid.innerHTML = cards.map(([title, val, sub]) => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">${title}</div>
+          <div class="text-2xl font-extrabold text-teal-800 mt-1">${Number(val).toLocaleString()}</div>
+          <div class="text-[11px] text-slate-400 mt-1">${sub}</div>
+        </div>`).join('');
+      box.innerHTML = `<div class="text-xs text-slate-600">يتم احتساب المؤشرات تلقائياً من السجلات الحية في قاعدة البيانات حسب الفترة المختارة.</div>`;
+    }
+
+    document.addEventListener('click', (ev) => {
+      const editBtn = ev.target.closest('[data-edit-facility]');
+      if (editBtn) openEditFacilityModal(editBtn.dataset.editFacility);
+      const dosBtn = ev.target.closest('[data-open-dossier]');
+      if (dosBtn) openElectronicDossierModal(dosBtn.dataset.openDossier);
+      const decBtn = ev.target.closest('.dec-view-btn');
+      if (decBtn) {
+        state.decView = decBtn.dataset.decView;
+        document.querySelectorAll('.dec-view-btn').forEach(b => {
+          b.className = b === decBtn ? 'dec-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 text-white' : 'dec-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700';
+        });
+        renderDecisions();
+      }
+    });
+
+    ['filter-specialty', 'filter-contract', 'filter-mental-only'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener(id === 'filter-specialty' ? 'input' : 'change', () => { state.facPage = 0; renderFacilities(); });
+    });
+    ['kpi-year', 'kpi-month'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', renderKPIs);
+    });
+
+    document.getElementById('btn-new-closure')?.addEventListener('click', () => {
+      openModal('تسجيل قرار غلق أو فتح (د. أماني)', `
+        <form id="form-new-closure" class="space-y-3 text-xs">
+          <input id="nc-fac" required placeholder="اسم المنشأة" class="w-full border rounded-xl px-3 py-2" />
+          <div class="grid grid-cols-3 gap-2">
+            <select id="nc-type" class="border rounded-xl px-2 py-2 font-bold"><option value="قرار غلق">قرار غلق</option><option value="قرار فتح">قرار فتح</option></select>
+            <input id="nc-num" required placeholder="رقم القرار" class="border rounded-xl px-2 py-2" />
+            <input id="nc-yr" type="number" value="2026" class="border rounded-xl px-2 py-2" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="block font-bold">تاريخ الصدور</label><input id="nc-issue" type="date" class="w-full border rounded-xl px-2 py-1.5" /></div>
+            <div><label class="block font-bold">تاريخ التنفيذ</label><input id="nc-exec" type="date" class="w-full border rounded-xl px-2 py-1.5" /></div>
+            <div><label class="block font-bold">مهلة الغلق (يوم)</label><input id="nc-grace" type="number" max="30" placeholder="حتى 30" class="w-full border rounded-xl px-2 py-1.5" /></div>
+          </div>
+          <input id="nc-in-ref" placeholder="رقم طلب الفتح بالوارد (إن وجد)" class="w-full border rounded-xl px-3 py-2" />
+          <textarea id="nc-reason" rows="2" placeholder="السبب / التفاصيل" class="w-full border rounded-xl px-3 py-2"></textarea>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-700 text-white font-bold">حفظ القرار</button>
+        </form>`);
+    });
+
+    document.getElementById('btn-new-revocation')?.addEventListener('click', () => {
+      openModal('تسجيل قرار إلغاء ترخيص نهائي', `
+        <form id="form-new-revocation" class="space-y-3 text-xs">
+          <input id="nr-fac" required placeholder="اسم المنشأة" class="w-full border rounded-xl px-3 py-2" />
+          <div class="grid grid-cols-3 gap-2">
+            <select id="nr-src" class="border rounded-xl px-2 py-2 font-bold"><option value="رأي الشؤون القانونية">رأي الشؤون القانونية</option><option value="بناءً على طلب">بناءً على طلب</option></select>
+            <input id="nr-num" placeholder="رقم القرار" class="border rounded-xl px-2 py-2" />
+            <input id="nr-yr" type="number" value="2026" class="border rounded-xl px-2 py-2" />
+          </div>
+          <input id="nr-date" type="date" class="w-full border rounded-xl px-3 py-2" />
+          <textarea id="nr-legal" rows="2" placeholder="رأي الشؤون القانونية ورقم الإحالة" class="w-full border rounded-xl px-3 py-2"></textarea>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-800 text-white font-bold">حفظ قرار الإلغاء</button>
+        </form>`);
+    });
+
+    document.addEventListener('submit', async (ev) => {
+      if (ev.target.id === 'form-edit-facility') {
+        ev.preventDefault();
+        const facId = ev.target.dataset.facId;
+        const oldF = state.facilities.find(x => x.id === facId) || {};
+        const newDir = document.getElementById('ef-dir').value.trim();
+        const dirDate = document.getElementById('ef-dir-date').value || null;
+        const payload = {
+          name: document.getElementById('ef-name').value.trim(),
+          status: document.getElementById('ef-status').value,
+          license_number: document.getElementById('ef-lic').value.trim() || null,
+          license_date: document.getElementById('ef-lic-date').value || null,
+          specialty: document.getElementById('ef-spec').value.trim() || null,
+          technical_director: newDir || null,
+          director_start_date: dirDate,
+          owner_name: document.getElementById('ef-owner').value.trim() || null,
+          owner_phone: document.getElementById('ef-owner-phone').value.trim() || null,
+          police_station: document.getElementById('ef-police').value.trim() || null,
+          district: document.getElementById('ef-district').value.trim() || null,
+          contract_type: document.getElementById('ef-contract').value || null,
+          contract_end_date: document.getElementById('ef-contract-end').value || null,
+          mental_health_code: document.getElementById('ef-mh').value.trim() || null,
+          beds_count: Number(document.getElementById('ef-beds').value || 0),
+          operating_rooms_count: Number(document.getElementById('ef-or').value || 0),
+          dental_units_count: Number(document.getElementById('ef-dental').value || 0),
+          laser_permitted: document.getElementById('ef-laser').checked,
+          addiction_permitted: document.getElementById('ef-addict').checked,
+          has_central_sterilization: document.getElementById('ef-steril').checked,
+          has_his: document.getElementById('ef-his').checked,
+          sterilization_method: document.getElementById('ef-steril-method').value.trim() || null,
+          address: document.getElementById('ef-addr').value.trim() || null
+        };
+        if (state.liveMode && state.supabaseClient) {
+          const { error } = await state.supabaseClient.from('facilities').update(payload).eq('id', facId);
+          if (error) { showToast('تعذر التعديل: ' + error.message, 'error'); return; }
+          if (oldF.technical_director && newDir && oldF.technical_director !== newDir) {
+            await state.supabaseClient.from('facility_change_logs').insert({
+              facility_id: facId, change_type: 'تغيير المدير الفني',
+              old_value: oldF.technical_director, new_value: newDir, effective_date: dirDate,
+              changed_by: state.currentUser?.id, changed_by_name: state.fullName || state.currentUser?.email
+            });
+          }
+          await writeAuditLog('تعديل بيانات منشأة', `${payload.name} (${oldF.permanent_code || oldF.temp_code || ''})`);
+          closeModal();
+          showToast('تم حفظ التعديلات وتسجيلها في سجل الأمان');
+          renderFacilities();
+        }
+      } else if (ev.target.id === 'form-add-dossier-doc') {
+        ev.preventDefault();
+        const facId = ev.target.dataset.facId;
+        const baseCode = ev.target.dataset.baseCode;
+        const docType = document.getElementById('dd-type').value;
+        const docTitle = DOC_TYPES_MAP.find(x => x[0] === docType)?.[1] || docType;
+        if (state.liveMode && state.supabaseClient) {
+          const { count } = await state.supabaseClient.from('facility_documents').select('id', { count: 'exact', head: true }).eq('facility_id', facId).eq('doc_type_code', docType);
+          const seq = (count || 0) + 1;
+          const docCode = `${baseCode}-${docType}${seq}`;
+          const { error } = await state.supabaseClient.from('facility_documents').insert({
+            facility_id: facId, doc_code: docCode, doc_type_code: docType, doc_title: docTitle,
+            external_serial: document.getElementById('dd-serial').value.trim() || null,
+            issuing_authority: document.getElementById('dd-auth').value.trim() || null,
+            file_url: document.getElementById('dd-url').value.trim() || null,
+            issue_date: document.getElementById('dd-issue').value || null,
+            expiry_date: document.getElementById('dd-exp').value || null,
+            created_by: state.currentUser?.id, created_by_name: state.fullName || state.currentUser?.email
+          });
+          if (error) { showToast('تعذر الحفظ: ' + error.message, 'error'); return; }
+          await writeAuditLog('إضافة مستند للملف الإلكتروني', `${docCode} - ${docTitle}`);
+          showToast(`تم حفظ المستند بكود ${docCode}`);
+          openElectronicDossierModal(facId);
+        }
+      } else if (ev.target.id === 'form-endorse-ins') {
+        ev.preventDefault();
+        const insId = ev.target.dataset.insId;
+        const action = document.getElementById('end-action').value;
+        const textVal = document.getElementById('end-text').value.trim();
+        if (state.liveMode && state.supabaseClient) {
+          await state.supabaseClient.from('inspections').update({
+            endorsement_action: action, endorsement_text: textVal,
+            endorsed_by: state.fullName || state.currentUser?.email, endorsed_at: new Date().toISOString()
+          }).eq('id', insId);
+          await writeAuditLog('اعتماد تأشيرة مرور', `${action}: ${textVal}`);
+          closeModal();
+          showToast('تم اعتماد التأشيرة بنجاح');
+          await loadLiveDatabase();
+          renderDecisions();
+        }
+      } else if (ev.target.id === 'form-new-closure') {
+        ev.preventDefault();
+        if (state.liveMode && state.supabaseClient) {
+          const payload = {
+            facility_name: document.getElementById('nc-fac').value.trim(),
+            decision_type: document.getElementById('nc-type').value,
+            decision_number: document.getElementById('nc-num').value.trim(),
+            decision_year: Number(document.getElementById('nc-yr').value || 2026),
+            issue_date: document.getElementById('nc-issue').value || null,
+            execution_date: document.getElementById('nc-exec').value || null,
+            grace_days: Number(document.getElementById('nc-grace').value || 0) || null,
+            incoming_request_ref: document.getElementById('nc-in-ref').value.trim() || null,
+            reason: document.getElementById('nc-reason').value.trim() || null,
+            created_by: state.currentUser?.id
+          };
+          const { error } = await state.supabaseClient.from('closure_decisions').insert(payload);
+          if (error) { showToast('تعذر الحفظ: ' + error.message, 'error'); return; }
+          await writeAuditLog('تسجيل قرار غلق/فتح', `${payload.decision_type} ${payload.decision_number}/${payload.decision_year} - ${payload.facility_name}`);
+          closeModal(); showToast('تم تسجيل القرار');
+          const { data } = await state.supabaseClient.from('closure_decisions').select('*').order('created_at', { ascending: false });
+          state.closureDecisions = data || [];
+          renderDecisions();
+        }
+      } else if (ev.target.id === 'form-new-revocation') {
+        ev.preventDefault();
+        if (state.liveMode && state.supabaseClient) {
+          const payload = {
+            facility_name: document.getElementById('nr-fac').value.trim(),
+            revocation_source: document.getElementById('nr-src').value,
+            decision_number: document.getElementById('nr-num').value.trim() || null,
+            decision_year: Number(document.getElementById('nr-yr').value || 2026),
+            decision_date: document.getElementById('nr-date').value || null,
+            legal_opinion_text: document.getElementById('nr-legal').value.trim() || null,
+            created_by: state.currentUser?.id
+          };
+          const { error } = await state.supabaseClient.from('license_revocations').insert(payload);
+          if (error) { showToast('تعذر الحفظ: ' + error.message, 'error'); return; }
+          await writeAuditLog('تسجيل إلغاء ترخيص', `${payload.facility_name} (${payload.revocation_source})`);
+          closeModal(); showToast('تم تسجيل قرار إلغاء الترخيص');
+          const { data } = await state.supabaseClient.from('license_revocations').select('*').order('created_at', { ascending: false });
+          state.licenseRevocations = data || [];
+          renderDecisions();
+        }
+      }
+    });
+
   </script>
+
+  <!-- AI Agent Settings Modal -->
+  <div id="agent-settings-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">إعدادات الوكيل الذكي (AI Agent)</h3>
+        <button type="button" onclick="document.getElementById('agent-settings-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        البحث الصوتي والمحلي يعملان تلقائياً بدون مفتاح. لإضافة البحث الذكي المباشر في جوجل وخرائط جوجل عند عدم وجود المنشأة في قاعدة البيانات، يمكنك وضع مفتاح <strong>Google Gemini API</strong> المجاني (يُحفظ في متصفحك فقط):
+      </p>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Gemini API Key (اختياري)</label>
+        <input id="input-gemini-key" type="password" dir="ltr" placeholder="AIzaSy..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="document.getElementById('agent-settings-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">إلغاء</button>
+        <button id="btn-save-agent-key" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800">حفظ الإعدادات</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Excel Self-Service Sync Modal -->
+  <div id="excel-sync-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">تحديث البيانات مباشرة من ملف إكسل / CSV</h3>
+        <button type="button" onclick="document.getElementById('excel-sync-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        ارفعي ملف الإكسل (`.xlsx`) أو الـ CSV المصدّر من الموقع أو سجل المنشآت. سيقوم البرنامج تلقائياً بضبط التواريخ، تحديث الحالات المتغيرة، وإضافة الطلبات/المنشآت الجديدة بدون تكرار.
+      </p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">نوع البيانات المراد تحديثها</label>
+          <select id="sync-target-table" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold">
+            <option value="licensing_requests">طلبات الترخيص والتجديد (شيت Website)</option>
+            <option value="facilities">سجل المنشآت الطبية (شيت New Database)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">اختاري الملف (.xlsx أو .csv)</label>
+          <input id="sync-excel-file" type="file" accept=".xlsx,.xls,.csv" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-slate-50" />
+        </div>
+        <div id="sync-progress-box" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs space-y-1">
+          <div id="sync-progress-text" class="font-bold text-teal-800">جاري القراءة...</div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="document.getElementById('excel-sync-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">إغلاق</button>
+        <button id="btn-run-excel-sync" type="button" class="px-5 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800">بدء التحديث والرفع</button>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
