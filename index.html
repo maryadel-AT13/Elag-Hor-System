@@ -52,6 +52,9 @@
             <option value="admin_staff">موظف إداري (استعلام)</option>
           </select>
         </div>
+        <button id="btn-endorse-alert" type="button" class="hidden text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-amber-300 text-amber-950 border border-amber-500 font-extrabold hover:bg-amber-400 transition animate-pulse">
+          🔔 بانتظار التأشيرة (<span id="endorse-alert-count">0</span>)
+        </button>
         <button id="btn-sync-excel" type="button" class="hidden text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold hover:bg-emerald-100 transition">
           تحديث البيانات (إكسل)
         </button>
@@ -101,8 +104,8 @@
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
         <h2 id="search-panel-title" class="text-base sm:text-lg font-extrabold text-slate-900 mb-1">الاستعلام الذكي عن المنشآت وطلبات الترخيص</h2>
         <p id="search-panel-desc" class="text-xs sm:text-sm text-slate-500 mb-4">ابحثي بالاسم، العنوان، رقم الرخصة، الكود الموحد، أو اسم المدير الفني (أو بالبحث الصوتي).</p>
-        <div class="flex flex-col sm:flex-row gap-2">
-          <input id="quick-search-input" type="text" placeholder="مثال: ريكافري، 22 طريق الحرية، د. هدى، HOS-000001..." class="flex-1 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" />
+        <form class="flex flex-col sm:flex-row gap-2" autocomplete="off" role="search" onsubmit="return false;">
+          <input id="quick-search-input" name="facility_public_lookup_q" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-autocomplete="none" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" readonly onfocus="this.removeAttribute('readonly');" onpointerdown="this.removeAttribute('readonly');" placeholder="مثال: ريكافري، 22 طريق الحرية، د. هدى، HOS-000001..." class="flex-1 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" />
           <button id="btn-voice-search" type="button" title="بحث صوتي ذكي بالعربي (اضغطي وتكلمي براحتك)" class="hidden px-4 py-2.5 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-sm font-bold hover:bg-teal-100 whitespace-nowrap">
             🎤 بحث صوتي
           </button>
@@ -113,7 +116,7 @@
             ⚙️
           </button>
           <button id="btn-clear-search" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200">مسح</button>
-        </div>
+        </form>
         <div id="search-count-hint" class="text-xs text-slate-400 mt-2"></div>
         <div id="external-agent-box" class="hidden mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-sm space-y-2"></div>
       </div>
@@ -136,7 +139,13 @@
             <option value="ملغى الترخيص">ملغى الترخيص</option>
             <option value="غير مرخص">غير مرخص</option>
           </select>
-          <input id="filter-specialty" type="text" placeholder="التخصص (جلدية، نفسي...)" class="border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white w-44" />
+          <select id="filter-specialty" class="border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white font-semibold max-w-[180px]">
+            <option value="ALL">كل التخصصات</option>
+          </select>
+          <div class="flex items-center gap-1">
+            <input id="fac-search-input" name="fac_filter_q" type="search" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="بحث بالاسم/العنوان/الترخيص..." class="border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white w-48" />
+            <button id="btn-fac-search" type="button" class="px-3 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800">بحث</button>
+          </div>
           <select id="filter-contract" class="border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white font-semibold">
             <option value="ALL">كل العقود</option>
             <option value="تمليك">تمليك</option>
@@ -148,7 +157,8 @@
           </label>
           <span id="fac-top-count" class="px-3 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 text-xs sm:text-sm font-extrabold">إجمالي المطابق: 0</span>
         </div>
-        <button id="btn-new-facility" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800 transition">
+        <button type="button" onclick="exportFacilitiesExcel()" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold hover:bg-emerald-100">📥 تصدير سجل المنشآت</button>
+          <button id="btn-new-facility" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800 transition">
           + تسجيل منشأة جديدة
         </button>
       </div>
@@ -163,6 +173,7 @@
               <th class="px-4 py-3">الحالة</th>
               <th class="px-4 py-3">رقم الرخصة</th>
               <th class="px-4 py-3">المدير الفني</th>
+              <th class="px-4 py-3">العنوان</th>
               <th class="px-4 py-3">إجراءات</th>
             </tr>
           </thead>
@@ -194,6 +205,7 @@
           <button type="button" data-ins-view="complaints" class="ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">الشكاوى</button>
         </div>
         <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="exportInspectionsExcel()" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold hover:bg-emerald-100">📥 تصدير سجل المرور</button>
           <button id="btn-print-inspections" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-50">طباعة / PDF</button>
           <button id="btn-new-plan" type="button" class="hidden px-4 py-2 rounded-xl bg-indigo-700 text-white text-xs sm:text-sm font-bold hover:bg-indigo-800">+ إضافة للخطة</button>
           <button id="btn-gen-plan" type="button" class="hidden px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs sm:text-sm font-bold hover:bg-emerald-800">⚡ توليد خطة أسبوعية</button>
@@ -210,8 +222,10 @@
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" data-dec-view="endorsements" class="dec-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 text-white">بانتظار التأشيرة</button>
-          <button type="button" data-dec-view="closures" class="dec-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">قرارات الغلق والفتح (د. أماني)</button>
-          <button type="button" data-dec-view="revocations" class="dec-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">إلغاء الترخيص (نهائي)</button>
+          <button type="button" data-dec-view="closures" class="dec-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">سجل قرارات الغلق</button>
+          <button type="button" data-dec-view="reopenings" class="dec-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">سجل قرارات الفتح</button>
+          <button type="button" data-dec-view="revocations" class="dec-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">سجل إلغاء الترخيص</button>
+          <button type="button" onclick="exportCurrentRegisterExcel()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100">📥 تصدير السجل إكسل</button>
         </div>
         <div class="flex flex-wrap gap-2">
           <button id="btn-new-closure" type="button" class="px-4 py-2 rounded-xl bg-rose-700 text-white text-xs sm:text-sm font-bold hover:bg-rose-800">+ تسجيل قرار غلق / فتح</button>
@@ -574,6 +588,7 @@
           if (state.role === 'director' || state.role === 'deputy') btnSync.classList.remove('hidden');
           else btnSync.classList.add('hidden');
         }
+        updateEndorseAlertBadge();
         const shortUser = (state.currentUser.email || '').replace('@elaghor.local', '');
         emailBadge.textContent = state.fullName ? `${state.fullName} (${shortUser})` : shortUser;
         emailBadge.classList.remove('hidden');
@@ -606,6 +621,7 @@
         if (state.activeTab !== 'search') switchTab('search');
         const btnSyncHide = document.getElementById('btn-sync-excel');
         if (btnSyncHide) btnSyncHide.classList.add('hidden');
+        const btnEndAlert = document.getElementById('btn-endorse-alert'); if (btnEndAlert) btnEndAlert.classList.add('hidden');
         document.getElementById('search-panel-title').textContent = 'الاستعلام العام عن تراخيص المنشآت';
         document.getElementById('search-panel-desc').textContent = 'أدخل اسم المنشأة لمعرفة نوعها وموقف الترخيص فقط.';
       } else {
@@ -758,7 +774,9 @@
       } else if (role === 'inspector' && ['correspondence', 'dashboard'].includes(state.activeTab)) {
         switchTab('inspections');
       } else {
-        renderActiveTab();
+        updateEndorseAlertBadge();
+      loadSpecialtiesDropdown();
+      renderActiveTab();
       }
     }
 
@@ -970,7 +988,8 @@
     async function renderFacilities() {
       const tFilter = document.getElementById('filter-type').value;
       const sFilter = document.getElementById('filter-status').value;
-      const spFilter = (document.getElementById('filter-specialty')?.value || '').trim();
+      const spFilter = document.getElementById('filter-specialty')?.value || 'ALL';
+      const facSearchQ = (document.getElementById('fac-search-input')?.value || '').trim();
       const cFilter = document.getElementById('filter-contract')?.value || 'ALL';
       const mhOnly = document.getElementById('filter-mental-only')?.checked || false;
       const tbody = document.getElementById('facilities-tbody');
@@ -984,7 +1003,8 @@
         let q = state.supabaseClient.from('facilities').select('*', { count: 'exact' });
         if (tFilter !== 'ALL') q = q.eq('facility_type_code', tFilter);
         if (sFilter !== 'ALL') q = q.eq('status', sFilter);
-        if (spFilter) q = q.ilike('specialty', '%' + spFilter + '%');
+        if (spFilter && spFilter !== 'ALL') q = q.eq('specialty', spFilter);
+        if (facSearchQ) q = q.or(`name.ilike.%${facSearchQ}%,address.ilike.%${facSearchQ}%,license_number.ilike.%${facSearchQ}%,permanent_code.ilike.%${facSearchQ}%,technical_director.ilike.%${facSearchQ}%`);
         if (cFilter !== 'ALL') q = q.eq('contract_type', cFilter);
         if (mhOnly) q = q.not('mental_health_code', 'is', null);
         const { data, count } = await q.order('permanent_code', { ascending: true }).range(from, to);
@@ -1029,6 +1049,7 @@
             <td class="px-4 py-3">${getStatusBadge(f.status)}</td>
             <td class="px-4 py-3 text-slate-700">${f.license_number}</td>
             <td class="px-4 py-3 text-slate-700">${f.technical_director}</td>
+            <td class="px-4 py-3 text-slate-600 text-xs max-w-[220px]">${escapeHtml(f.address || '—')}</td>
             <td class="px-4 py-3">${upgradeBtn}</td>
           </tr>`;
       }).join('');
@@ -1291,10 +1312,10 @@
       openModal('تسجيل الدخول إلى نظام الإدارة', `
         <form id="form-login" class="space-y-3">
           <div><label class="block text-xs font-bold mb-1">اسم المستخدم (أو البريد الإلكتروني)</label>
-            <input id="login-email" type="text" required class="w-full border rounded-xl px-3 py-2 text-sm" placeholder="مثال: rasha.saif" dir="ltr" />
+            <input id="login-email" name="username" type="text" autocomplete="username" required class="w-full border rounded-xl px-3 py-2 text-sm" placeholder="مثال: rasha.saif" dir="ltr" />
             <p class="text-[11px] text-slate-500 mt-1">يمكنك كتابة اسم المستخدم فقط (مثل rasha.saif) بدون @elaghor.local</p></div>
           <div><label class="block text-xs font-bold mb-1">كلمة المرور</label>
-            <input id="login-pass" type="password" required class="w-full border rounded-xl px-3 py-2 text-sm" /></div>
+            <input id="login-pass" name="password" type="password" autocomplete="current-password" required class="w-full border rounded-xl px-3 py-2 text-sm" /></div>
           <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold hover:bg-teal-800">دخول</button>
         </form>`);
     }
@@ -1458,7 +1479,8 @@
               <select id="ni-type" class="w-full border rounded-xl px-3 py-2">
                 <option value="مرور دوري">مرور دوري</option>
                 <option value="إعادة مرور">إعادة مرور</option>
-                <option value="مرور تلافي">مرور تلافي</option>
+                <option value="مرور تلافي">مرور تلافي (قبل الفتح)</option>
+                <option value="مرور معاينة">مرور معاينة</option>
                 <option value="حملة">حملة</option>
                 <option value="شكوى">شكوى</option>
                 <option value="مسح ميداني">مسح ميداني</option>
@@ -1469,7 +1491,26 @@
           </div>
           <div><label class="block font-bold mb-1">أسماء القائمين بالمرور</label>
             <input id="ni-inspectors" required placeholder="مثال: د. أحمد محمد، د. علي حسن" class="w-full border rounded-xl px-3 py-2" /></div>
-          <div><label class="block font-bold mb-1">المخالفات المرصودة</label>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block font-bold mb-1">موقف الترخيص أثناء المرور</label>
+              <select id="ni-lic-status" onchange="applyInspectionFormRules()" class="w-full border rounded-xl px-3 py-2 bg-white font-bold">
+                <option value="مرخص">مرخص</option>
+                <option value="غير مرخص">غير مرخص (يكتفي بعدم الترخيص)</option>
+                <option value="لم يستدل">لم يُستدل (غير متواجد)</option>
+              </select></div>
+            <div><label class="block font-bold mb-1">عقد تداول النفايات</label>
+              <input id="ni-waste" value="ساري" class="w-full border rounded-xl px-3 py-2" placeholder="ساري / لا يوجد / لم يستدل" /></div>
+          </div>
+          <div id="ni-unlicensed-box" class="hidden">
+            <label class="block font-bold mb-1 text-rose-800">رقم حديدة الكهرباء (للمنشأة غير المرخصة)</label>
+            <input id="ni-elec-no" class="w-full border border-rose-300 rounded-xl px-3 py-2 bg-rose-50/40" placeholder="رقم اللوحة / الحديدة" />
+          </div>
+          <div class="flex flex-wrap gap-3 items-center">
+            <label class="flex items-center gap-1.5 font-bold text-indigo-800">
+              <input id="ni-impersonation" type="checkbox" onchange="if(this.checked){const v=document.getElementById('ni-viol'); if(!v.value.includes('انتحال صفة')) v.value=(v.value?v.value+'، ':'')+'انتحال صفة';}" /> محضر انتحال صفة
+            </label>
+          </div>
+          <div><label class="block font-bold mb-1">المخالفات / السلبيات المرصودة</label>
             <textarea id="ni-viol" rows="2" class="w-full border rounded-xl px-3 py-2" placeholder="اكتبي المخالفات أو اتركيه فارغاً لو سليم"></textarea></div>
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
             <div class="font-bold text-slate-800">📸 صور المرور (تُجمع في ملف PDF واحد لـ OneDrive الإدارة):</div>
@@ -2051,7 +2092,8 @@
             if (error) { showToast('خطأ في الحفظ: ' + error.message, 'error'); return; }
             closeModal();
             await loadUserProfileAndData();
-            showToast(`تم تسجيل التقرير بكود: ${data.inspection_code}`);
+            printOfficialInspectionPdf({ facility_name: facName, inspection_type: insType, violations: viol, inspector_names: document.getElementById('ni-inspectors')?.value || state.fullName, inspection_date: document.getElementById('ni-date')?.value });
+          showToast(`تم تسجيل التقرير بكود: ${data.inspection_code}`);
             return;
           }
 
@@ -2656,19 +2698,33 @@
             <div class="text-xs text-slate-600">القائم بالمرور: ${escapeHtml(i.inspector_names || '—')} | المخالفات: ${escapeHtml(i.violations || 'لا توجد')}</div>
             ${canEndorse ? `<button type="button" onclick="openEndorseModal('${i.id}')" class="px-3 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-bold hover:bg-teal-800">✍️ كتابة التأشيرة والتوجيه</button>` : ''}
           </div>`).join('');
-      } else if (state.decView === 'closures') {
-        if (!state.closureDecisions.length) {
-          list.innerHTML = `<div class="bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">لا توجد قرارات غلق أو فتح مسجلة بعد.</div>`;
+      } else if (state.decView === 'closures' || state.decView === 'reopenings') {
+        const wantType = state.decView === 'closures' ? 'قرار غلق' : 'قرار فتح';
+        const filtered = state.closureDecisions
+          .filter(c => c.decision_type === wantType)
+          .sort((a, b) => (Number(a.decision_year||0) - Number(b.decision_year||0)) || (Number(a.decision_number||0) - Number(b.decision_number||0)));
+        if (!filtered.length) {
+          list.innerHTML = `<div class="bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">لا توجد ${wantType === 'قرار غلق' ? 'قرارات غلق' : 'قرارات فتح'} مسجلة بعد.</div>`;
           return;
         }
-        list.innerHTML = state.closureDecisions.map(c => `
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap justify-between gap-2">
-            <div>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${c.decision_type==='قرار غلق'?'bg-rose-100 text-rose-800':'bg-emerald-100 text-emerald-800'}">${c.decision_type} رقم ${c.decision_number} لسنة ${c.decision_year}</span>
-              <div class="font-extrabold text-slate-900 mt-1">${escapeHtml(c.facility_name)}</div>
-              <div class="text-xs text-slate-600">صدور: ${c.issue_date||'—'} | تنفيذ: ${c.execution_date||'لم ينفذ بعد'} ${c.grace_days ? `| مهلة: ${c.grace_days} يوم` : ''}</div>
-            </div>
-          </div>`).join('');
+        list.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm">
+            <table class="w-full text-right text-xs">
+              <thead class="bg-slate-50 border-b font-bold text-slate-600">
+                <tr><th class="px-3 py-2.5">رقم القرار / السنة</th><th class="px-3 py-2.5">المنشأة</th><th class="px-3 py-2.5">تاريخ الصدور</th><th class="px-3 py-2.5">تاريخ التنفيذ</th><th class="px-3 py-2.5">السبب / طلب الوارد</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${filtered.map(c => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-3 py-2.5 font-extrabold ${wantType==='قرار غلق'?'text-rose-800':'text-emerald-800'}">${wantType} رقم ${escapeHtml(c.decision_number)} لسنة ${c.decision_year}</td>
+                    <td class="px-3 py-2.5 font-bold">${escapeHtml(c.facility_name)}</td>
+                    <td class="px-3 py-2.5">${c.issue_date||'—'}</td>
+                    <td class="px-3 py-2.5">${c.execution_date||'لم ينفذ بعد'}</td>
+                    <td class="px-3 py-2.5 text-slate-600">${escapeHtml(c.reason || c.incoming_request_ref || '—')}</td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
       } else {
         if (!state.licenseRevocations.length) {
           list.innerHTML = `<div class="bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">لا توجد قرارات إلغاء ترخيص نهائي مسجلة بعد.</div>`;
@@ -3025,6 +3081,128 @@
       }
       pdf.save(`${titlePrefix || 'inspection_photos'}.pdf`);
       showToast('تم تحميل ملف الـ PDF المجمّع بنجاح! ارفعيه على OneDrive الإدارة.');
+    }
+
+
+    function updateEndorseAlertBadge() {
+      const btn = document.getElementById('btn-endorse-alert');
+      const cntEl = document.getElementById('endorse-alert-count');
+      if (!btn || !cntEl) return;
+      const pending = (state.inspections || []).filter(i => !i.endorsement_action).length;
+      const isBoss = ['director', 'deputy'].includes(state.role);
+      if (isBoss && state.currentUser && pending > 0) {
+        cntEl.textContent = pending;
+        btn.classList.remove('hidden');
+      } else {
+        btn.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('btn-endorse-alert')?.addEventListener('click', () => {
+      state.decView = 'endorsements';
+      switchTab('decisions');
+    });
+
+    async function loadSpecialtiesDropdown() {
+      const sel = document.getElementById('filter-specialty');
+      if (!sel || !state.liveMode || !state.supabaseClient) return;
+      try {
+        const { data } = await state.supabaseClient.rpc('get_distinct_specialties');
+        if (data && data.length) {
+          sel.innerHTML = '<option value="ALL">كل التخصصات (' + data.length + ')</option>' +
+            data.map(r => `<option value="${escapeHtml(r.specialty)}">${escapeHtml(r.specialty)}</option>`).join('');
+        }
+      } catch (_) {}
+    }
+
+    document.getElementById('btn-fac-search')?.addEventListener('click', () => { state.facPage = 0; renderFacilities(); });
+    document.getElementById('fac-search-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); state.facPage = 0; renderFacilities(); }
+    });
+    document.getElementById('filter-specialty')?.addEventListener('change', () => { state.facPage = 0; renderFacilities(); });
+
+    function printOfficialInspectionPdf(ins) {
+      const w = window.open('', '_blank', 'width=850,height=900');
+      if (!w) return;
+      w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>تقرير مرور رسمي</title>
+        <style>body{font-family:Cairo,Arial,sans-serif;padding:30px;line-height:1.8}table{width:100%;border-collapse:collapse;margin-top:15px}td,th{border:1px solid #333;padding:8px;text-align:right;font-size:14px}</style>
+        </head><body>
+        <h2 style="text-align:center;margin:0">محافظة الإسكندرية — مديرية الشؤون الصحية</h2>
+        <h3 style="text-align:center;margin:4px 0 18px">إدارة العلاج الحر — محضر / تقرير مرور ميداني</h3>
+        <table>
+          <tr><th width="30%">كود التقرير</th><td>${escapeHtml(ins.report_code || ins.inspection_code || '—')}</td></tr>
+          <tr><th>تاريخ المرور</th><td>${escapeHtml(ins.inspection_date || new Date().toISOString().slice(0,10))}</td></tr>
+          <tr><th>اسم المنشأة</th><td>${escapeHtml(ins.facility_name || '—')}</td></tr>
+          <tr><th>نوع المرور</th><td>${escapeHtml(ins.inspection_type || '—')}</td></tr>
+          <tr><th>المخالفات / الملاحظات</th><td>${escapeHtml(ins.violations || 'لا توجد مخالفات')}</td></tr>
+          <tr><th>القائم بالمرور</th><td>${escapeHtml(ins.inspector_names || state.fullName || '—')}</td></tr>
+        </table>
+        <div style="margin-top:40px;display:flex;justify-content:space-between;font-weight:bold">
+          <div>توقيع القائمين بالمرور: ___________________</div>
+          <div>تأشيرة مدير الإدارة: ___________________</div>
+        </div>
+        <script>window.onload=function(){window.print();}<\/script>
+        </body></html>`);
+      w.document.close();
+    }
+
+
+    function applyInspectionFormRules() {
+      const st = document.getElementById('ni-lic-status')?.value;
+      const violEl = document.getElementById('ni-viol');
+      const wasteEl = document.getElementById('ni-waste');
+      const unlBox = document.getElementById('ni-unlicensed-box');
+      if (!violEl || !wasteEl) return;
+      if (st === 'غير مرخص') {
+        violEl.value = 'عدم الترخيص';
+        violEl.readOnly = true;
+        if (unlBox) unlBox.classList.remove('hidden');
+      } else if (st === 'لم يستدل') {
+        violEl.value = 'لم يستدل';
+        wasteEl.value = 'لم يستدل';
+        violEl.readOnly = true;
+        if (unlBox) unlBox.classList.add('hidden');
+      } else {
+        if (violEl.value === 'عدم الترخيص' || violEl.value === 'لم يستدل') violEl.value = '';
+        if (wasteEl.value === 'لم يستدل') wasteEl.value = 'ساري';
+        violEl.readOnly = false;
+        if (unlBox) unlBox.classList.add('hidden');
+      }
+    }
+
+
+    function downloadExcelRows(rows, sheetName, filename) {
+      if (typeof XLSX === 'undefined') { showToast('مكتبة الإكسل قيد التحميل', 'error'); return; }
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+      XLSX.writeFile(wb, filename);
+      showToast('تم تصدير السجل بنجاح');
+    }
+
+    function exportCurrentRegisterExcel() {
+      if (state.decView === 'closures' || state.decView === 'reopenings') {
+        const wantType = state.decView === 'closures' ? 'قرار غلق' : 'قرار فتح';
+        const rows = state.closureDecisions.filter(c => c.decision_type === wantType)
+          .sort((a, b) => (Number(a.decision_year||0) - Number(b.decision_year||0)) || (Number(a.decision_number||0) - Number(b.decision_number||0)))
+          .map(c => ({ 'رقم القرار': c.decision_number, 'السنة': c.decision_year, 'النوع': c.decision_type, 'المنشأة': c.facility_name, 'تاريخ الصدور': c.issue_date || '', 'تاريخ التنفيذ': c.execution_date || '', 'المهلة': c.grace_days || '', 'السبب': c.reason || '' }));
+        downloadExcelRows(rows, wantType, `${wantType}_سجل.xlsx`);
+      } else if (state.decView === 'revocations') {
+        const rows = state.licenseRevocations.map(r => ({ 'رقم القرار': r.decision_number || '', 'السنة': r.decision_year || '', 'المنشأة': r.facility_name, 'المصدر': r.revocation_source, 'التاريخ': r.decision_date || '', 'رأي الشؤون القانونية': r.legal_opinion_text || '' }));
+        downloadExcelRows(rows, 'إلغاء الترخيص', 'سجل_إلغاء_الترخيص.xlsx');
+      } else {
+        exportInspectionsExcel();
+      }
+    }
+
+    function exportInspectionsExcel() {
+      const rows = (state.inspections || []).map(i => ({ 'كود المرور': i.inspection_code || i.report_code || '', 'المنشأة': i.facility_name, 'نوع المرور': i.inspection_type, 'التاريخ': i.inspection_date || '', 'القائمون بالمرور': i.inspector_names || '', 'المخالفات': i.violations || '', 'التأشيرة': i.endorsement_action || 'بانتظار التأشيرة' }));
+      downloadExcelRows(rows, 'سجل المرور', 'سجل_تقارير_المرور.xlsx');
+    }
+
+    function exportFacilitiesExcel() {
+      const rows = (state.facilities || []).map(f => ({ 'الكود': f.permanent_code || f.temp_code || '', 'اسم المنشأة': f.name, 'النوع': getTypeName(f.type), 'الحالة': f.status, 'رقم الرخصة': f.license_number || '', 'التخصص': f.specialty || '', 'المدير الفني': f.technical_director || '', 'العنوان': f.address || '' }));
+      downloadExcelRows(rows, 'سجل المنشآت', 'سجل_المنشآت_الأساسي.xlsx');
     }
 
   </script>
