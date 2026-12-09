@@ -238,7 +238,7 @@
     ];
 
     const ROLE_LABELS = {
-      director: 'مدير الإدارة',
+      director: 'مدير النظام',
       deputy: 'نائب المدير',
       data_officer: 'مسؤول البيانات والإحصائيات',
       inspector: 'مفتش ميداني',
@@ -579,7 +579,8 @@
       const role = state.role;
       const ep = state.extraPermissions || '';
       const hasCorrPerm = ep.includes('رفع المستندات الواردة والصادرة') || ep.includes('الصادر والوارد');
-      document.getElementById('role-badge').textContent = ROLE_LABELS[role] || role;
+      const displayRole = ep.includes('مدير ادارة العلاج الحر') ? 'مدير إدارة العلاج الحر' : (ROLE_LABELS[role] || role);
+      document.getElementById('role-badge').textContent = displayRole;
       const btnManage = document.getElementById('btn-manage-accounts');
       if (btnManage) {
         if (state.liveMode && state.currentUser && role === 'director') btnManage.classList.remove('hidden');
