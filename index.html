@@ -40,14 +40,16 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <label class="text-xs text-slate-500 font-semibold hidden sm:inline" for="role-select">الدور:</label>
-        <select id="role-select" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600">
-          <option value="director">مدير الإدارة (صلاحية كاملة)</option>
-          <option value="deputy">نائب المدير</option>
-          <option value="data_officer">مسؤول البيانات والإحصائيات</option>
-          <option value="inspector">مفتش ميداني (40 مفتش)</option>
-          <option value="admin_staff">موظف إداري (استعلام فقط)</option>
-        </select>
+        <div id="role-select-wrap" class="flex items-center gap-1.5">
+          <label class="text-xs text-slate-500 font-semibold hidden sm:inline" for="role-select">الدور:</label>
+          <select id="role-select" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600">
+            <option value="director">مدير النظام (صلاحية كاملة)</option>
+            <option value="deputy">نائب المدير</option>
+            <option value="data_officer">مسؤول البيانات والإحصائيات</option>
+            <option value="inspector">مفتش ميداني</option>
+            <option value="admin_staff">موظف إداري (استعلام)</option>
+          </select>
+        </div>
         <button id="btn-manage-accounts" type="button" class="hidden text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 font-bold hover:bg-teal-100 transition">
           إدارة الحسابات
         </button>
@@ -77,19 +79,32 @@
   <!-- Main Content -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-6">
 
-    <!-- TAB 1: Admin Quick Search -->
+    <!-- TAB 1: Public & Smart Search -->
     <section id="tab-search" class="tab-panel space-y-4">
+      <div id="public-login-banner" class="hidden bg-gradient-to-l from-teal-800 to-emerald-800 text-white rounded-2xl p-5 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-extrabold">إدارة العلاج الحر — بوابة الاستعلام العام</h2>
+          <p class="text-xs sm:text-sm text-teal-100 mt-1">للمواطنين والمنشآت: ابحث باسم المنشأة لمعرفة نوعها وموقف الترخيص فقط. للمفتشين والإداريين: سجّل الدخول للوصول الكامل.</p>
+        </div>
+        <button id="btn-banner-login" type="button" class="px-5 py-2.5 rounded-xl bg-white text-teal-900 font-extrabold text-sm hover:bg-teal-50 shadow shrink-0">
+          تسجيل الدخول للموظفين
+        </button>
+      </div>
+
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <h2 class="text-base sm:text-lg font-extrabold text-slate-900 mb-1">الاستعلام السريع عن حالة الترخيص والمدير الفني</h2>
-        <p class="text-xs sm:text-sm text-slate-500 mb-4">ابحثي في كامل قاعدة البيانات (8,495+ منشأة) بالاسم، رقم الرخصة، الكود الدائم، أو اسم المدير الفني.</p>
+        <h2 id="search-panel-title" class="text-base sm:text-lg font-extrabold text-slate-900 mb-1">الاستعلام الذكي عن المنشآت وطلبات الترخيص</h2>
+        <p id="search-panel-desc" class="text-xs sm:text-sm text-slate-500 mb-4">ابحثي بالاسم، العنوان، رقم الرخصة، الكود الموحد، أو اسم المدير الفني (أو بالبحث الصوتي).</p>
         <div class="flex flex-col sm:flex-row gap-2">
-          <input id="quick-search-input" type="text" placeholder="مثال: فيكتوريا، 189، HOS-000001، د. أحمد..." class="flex-1 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" />
-          <button id="btn-clear-search" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200">عرض الأحدث</button>
+          <input id="quick-search-input" type="text" placeholder="مثال: ريكافري، 22 طريق الحرية، د. هدى، HOS-000001..." class="flex-1 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" />
+          <button id="btn-voice-search" type="button" title="بحث صوتي بالعربي" class="hidden px-4 py-2.5 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-sm font-bold hover:bg-teal-100">
+            🎤 بحث صوتي
+          </button>
+          <button id="btn-clear-search" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200">مسح</button>
         </div>
         <div id="search-count-hint" class="text-xs text-slate-400 mt-2"></div>
       </div>
 
-      <div id="quick-search-results" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      <div id="quick-search-results" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
 
     <!-- TAB 2: Facilities Registry -->
@@ -146,15 +161,18 @@
       </div>
     </section>
 
-    <!-- TAB 3: Inspections & Decisions -->
+    <!-- TAB 3: Inspections, Plans & Complaints -->
     <section id="tab-inspections" class="tab-panel hidden space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
-        <div>
-          <h2 class="text-base font-extrabold text-slate-900">سجل المرور والتفتيش وتأشيرات الإدارة</h2>
-          <p class="text-xs text-slate-500">كود تلقائي لكل تقرير، كشف تكرار المخالفات، ومتابعة قرارات الحفظ / إعادة المرور / الإنذار / الغلق.</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" data-ins-view="reports" class="ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 text-white">سجل المرور والقرارات</button>
+          <button type="button" data-ins-view="plans" class="ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">خطة المرور (مخطط / غير مخطط)</button>
+          <button type="button" data-ins-view="complaints" class="ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">الشكاوى</button>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button id="btn-print-inspections" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-50">طباعة / PDF</button>
+          <button id="btn-new-plan" type="button" class="hidden px-4 py-2 rounded-xl bg-indigo-700 text-white text-xs sm:text-sm font-bold hover:bg-indigo-800">+ إضافة للخطة</button>
+          <button id="btn-new-complaint" type="button" class="hidden px-4 py-2 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-bold hover:bg-amber-700">+ تسجيل شكوى</button>
           <button id="btn-new-inspection" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800">+ تسجيل مرور جديد</button>
         </div>
       </div>
@@ -162,16 +180,20 @@
       <div id="inspections-list" class="space-y-3"></div>
     </section>
 
-    <!-- TAB 4: Correspondence (Incoming / Outgoing) -->
+    <!-- TAB 4: Correspondence (Rania's Green Archive + 48h Alerts + Entities) -->
     <section id="tab-correspondence" class="tab-panel hidden space-y-4">
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" data-corr-filter="ALL" class="corr-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 text-white">الكل</button>
           <button type="button" data-corr-filter="وارد" class="corr-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">الوارد</button>
           <button type="button" data-corr-filter="صادر" class="corr-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">الصادر</button>
-          <button type="button" data-corr-filter="OPEN" class="corr-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700">وارد بانتظار الرد</button>
+          <button type="button" data-corr-filter="OVERDUE" class="corr-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700">تنبيهات 48 ساعة (<span id="corr-overdue-badge">0</span>)</button>
+          <button type="button" data-corr-filter="ENTITIES" class="corr-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-50 text-purple-700">الجهات والأقسام</button>
         </div>
-        <button id="btn-new-corr" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800">+ تسجيل صادر / وارد</button>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-export-corr-csv" type="button" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold hover:bg-emerald-100">تصدير CSV</button>
+          <button id="btn-new-corr" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800">+ تسجيل صادر / وارد</button>
+        </div>
       </div>
 
       <div id="correspondence-list" class="space-y-3"></div>
@@ -189,9 +211,10 @@
       <div id="licensing-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
 
-    <!-- TAB 6: Dashboard & Security Audit -->
+    <!-- TAB 6: Dashboard, Green Management & Security Audit -->
     <section id="tab-dashboard" class="tab-panel hidden space-y-4">
       <div id="kpi-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      <div id="green-kpi-strip" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
           <h3 class="text-sm font-extrabold text-slate-800 mb-3">توزيع المنشآت حسب الحالة</h3>
@@ -260,6 +283,16 @@
       sbUrl: '',
       sbKey: '',
       parsedAccountsCsv: [],
+      insView: 'reports',
+      govEntities: [
+        { id: 'tax', name: 'الضرائب', subs: ['مأمورية الضرائب العامة', 'ضرائب المبيعات والقيمة المضافة', 'ضرائب المهن الحرة'] },
+        { id: 'ins', name: 'التأمينات الاجتماعية', subs: ['قطاع القطاع العام والخاص', 'سيارات ومعاشات'] },
+        { id: 'pol', name: 'قسم الشرطة', subs: ['قسم شرطة العطارين', 'قسم شرطة المنشية', 'إدارة البحث الجنائي'] },
+        { id: 'jud', name: 'القضاء والنيابة العامة', subs: ['محكمة الاستئناف', 'النيابة الإدارية', 'مجلس الدولة'] },
+        { id: 'hlt', name: 'مديرية الشؤون الصحية', subs: ['الطب العلاجي', 'إدارة العلاج الحر', 'الشؤون المالية والإدارية', 'إدارة الصيدلة', 'التفتيش الصيدلي'] }
+      ],
+      inspectionPlans: [],
+      complaints: [],
       liveStats: null,
       seqCounters: { HOS: 190, CLN: 43, LAB: 15, REQ: 2, UNL: 2, IN: 2, OUT: 2, INS: 3 },
       facilities: [
@@ -403,6 +436,9 @@
         id: f.id, permanent_code: f.permanent_code, temp_code: f.temp_code,
         type: f.facility_type_code, name: f.name, status: f.status,
         license_number: f.license_number || '—',
+        license_date: f.license_date || '—',
+        specialty: f.specialty || '—',
+        mental_health_code: f.mental_health_code || '',
         technical_director: f.technical_director || '—',
         address: f.address || '—',
         engineering_drawing: f.engineering_drawing_url || 'لم يُرفع بعد'
@@ -470,6 +506,11 @@
         emailBadge.textContent = state.fullName ? `${state.fullName} (${shortUser})` : shortUser;
         emailBadge.classList.remove('hidden');
         roleSel.disabled = true;
+        document.getElementById('role-select-wrap').classList.add('hidden');
+        document.getElementById('public-login-banner').classList.add('hidden');
+        document.getElementById('btn-voice-search').classList.remove('hidden');
+        document.getElementById('search-panel-title').textContent = 'الاستعلام الذكي عن المنشآت وطلبات الترخيص';
+        document.getElementById('search-panel-desc').textContent = 'ابحثي بالاسم، العنوان، رقم الرخصة، الكود الموحد، أو اسم المدير الفني (أو بالبحث الصوتي).';
       } else if (state.liveMode) {
         btnAuth.textContent = 'تسجيل الدخول';
         btnAuth.classList.remove('hidden');
@@ -477,6 +518,11 @@
         btnManage.classList.add('hidden');
         emailBadge.classList.add('hidden');
         roleSel.disabled = false;
+        document.getElementById('role-select-wrap').classList.add('hidden');
+        document.getElementById('public-login-banner').classList.remove('hidden');
+        document.getElementById('btn-voice-search').classList.add('hidden');
+        document.getElementById('search-panel-title').textContent = 'الاستعلام العام عن تراخيص المنشآت';
+        document.getElementById('search-panel-desc').textContent = 'أدخل اسم المنشأة لمعرفة نوعها وموقف الترخيص فقط.';
       } else {
         btnAuth.classList.add('hidden');
         btnPass.classList.add('hidden');
@@ -504,19 +550,26 @@
           state.extraPermissions = prof.extra_permissions || '';
         }
 
-        const [facRes, insRes, corrRes, licRes, audRes, cTotal, cLic, cCanc, cUnder, cUnl, cInvest] = await Promise.all([
+        const [facRes, insRes, corrRes, licRes, audRes, entRes, planRes, compRes, cTotal, cLic, cCanc, cUnder, cUnl, cInvest, cReqTotal] = await Promise.all([
           state.supabaseClient.from('facilities').select('*', { count: 'exact' }).order('permanent_code', { ascending: true }).range(0, 49),
           state.supabaseClient.from('inspections').select('*').order('created_at', { ascending: false }).limit(100),
-          state.supabaseClient.from('correspondence').select('*').order('created_at', { ascending: false }).limit(100),
+          state.supabaseClient.from('correspondence').select('*').order('created_at', { ascending: false }).limit(200),
           state.supabaseClient.from('licensing_requests').select('*').order('created_at', { ascending: false }).limit(100),
           state.supabaseClient.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(30),
+          state.supabaseClient.from('gov_entities').select('*').order('name', { ascending: true }),
+          state.supabaseClient.from('inspection_plans').select('*').order('plan_date', { ascending: false }).limit(100),
+          state.supabaseClient.from('complaints').select('*').order('created_at', { ascending: false }).limit(100),
           state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }),
           state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'مرخص ساري'),
           state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'ملغى الترخيص'),
           state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'تحت الترخيص'),
           state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'غير مرخص'),
-          state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'قيد البحث')
+          state.supabaseClient.from('facilities').select('id', { count: 'exact', head: true }).eq('status', 'قيد البحث'),
+          state.supabaseClient.from('licensing_requests').select('id', { count: 'exact', head: true })
         ]);
+        if (entRes && entRes.data && entRes.data.length) state.govEntities = entRes.data;
+        if (planRes && planRes.data) state.inspectionPlans = planRes.data;
+        if (compRes && compRes.data) state.complaints = compRes.data;
 
         if (facRes.data) {
           state.facilities = facRes.data.map(mapDbFacility);
@@ -528,7 +581,8 @@
           cancelled: cCanc.count || 0,
           under: cUnder.count || 0,
           unlicensed: cUnl.count || 0,
-          investigating: cInvest.count || 0
+          investigating: cInvest.count || 0,
+          requestsTotal: cReqTotal ? (cReqTotal.count || 0) : 0
         };
         if (insRes.data) {
           state.inspections = insRes.data.map(i => ({
@@ -537,6 +591,9 @@
             inspector: 'مفتش مسجل', violations: (i.violations_found || []).join('، '),
             repeated: i.repeated_violations, action: i.director_action,
             closure_days: i.closure_duration_days,
+            plan_type: i.plan_type || 'مخطط',
+            unplanned_category: i.unplanned_category || '',
+            team_members: i.team_members || '',
             unlicensed_report: i.unlicensed_report_num || '',
             impersonation_report: i.impersonation_report_num || ''
           }));
@@ -549,14 +606,24 @@
             has_incoming_scan: !!c.incoming_scan_url,
             has_endorsement_scan: !!c.endorsement_scan_url,
             has_reply_scan: !!c.reply_scan_url,
-            linked_to: c.linked_to_id
+            linked_to: c.linked_to_id,
+            entity_name: c.entity_name || '',
+            sub_entity: c.sub_entity || '',
+            external_ref: c.external_ref || '',
+            received_at: c.received_at || c.created_at,
+            handler_name: c.handler_name || '',
+            file_name: c.file_name || ''
           }));
         }
         if (licRes.data) {
           state.licensing = licRes.data.map(l => ({
             id: l.id, request_number: l.request_number || '—',
-            facility_id: l.facility_id, date: l.inspection_date || '—',
-            result: l.result, notes: l.notes || ''
+            facility_name: l.facility_name || '',
+            facility_type_code: l.facility_type_code || '',
+            service_type: l.service_type || '',
+            status: l.status || l.result || 'قيد المراجعة',
+            facility_id: l.facility_id, date: l.request_date || l.inspection_date || '—',
+            result: l.result || l.status || '—', notes: l.notes || ''
           }));
         }
         if (audRes.data) {
@@ -576,6 +643,14 @@
     }
 
     function updateNavVisibility() {
+      const mainNav = document.getElementById('main-nav');
+      if (state.liveMode && !state.currentUser) {
+        if (mainNav) mainNav.classList.add('hidden');
+        document.getElementById('role-badge').textContent = 'الاستعلام العام';
+        switchTab('search');
+        return;
+      }
+      if (mainNav) mainNav.classList.remove('hidden');
       const role = state.role;
       const ep = state.extraPermissions || '';
       const hasCorrPerm = ep.includes('رفع المستندات الواردة والصادرة') || ep.includes('الصادر والوارد');
@@ -627,76 +702,147 @@
       if (state.activeTab === 'dashboard') renderDashboard();
     }
 
+    function renderTwoColCard(rows, badgeHtml = '', headerTitle = '', footerHtml = '') {
+      const trs = rows.filter(r => r[1] && r[1] !== '—').map(([k, v]) => `
+        <tr class="border-b border-slate-100 last:border-0">
+          <td class="py-2 px-3 text-xs font-bold text-slate-500 w-1/3 bg-slate-50/70">${k}</td>
+          <td class="py-2 px-3 text-xs sm:text-sm font-bold text-slate-900">${v}</td>
+        </tr>`).join('');
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between">
+          <div>
+            <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-slate-700">${headerTitle}</span>
+              ${badgeHtml}
+            </div>
+            <table class="w-full text-right">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] text-slate-400">
+                  <th class="py-1.5 px-3 font-bold">البيان</th>
+                  <th class="py-1.5 px-3 font-bold">المسجّل</th>
+                </tr>
+              </thead>
+              <tbody>${trs}</tbody>
+            </table>
+          </div>
+          ${footerHtml}
+        </div>`;
+    }
+
     async function renderQuickSearch() {
       const q = (document.getElementById('quick-search-input').value || '').trim();
       const container = document.getElementById('quick-search-results');
       const hintEl = document.getElementById('search-count-hint');
-      let matches = [];
 
-      if (state.liveMode && state.supabaseClient && state.currentUser) {
-        try {
-          let query = state.supabaseClient.from('facilities').select('*', { count: 'exact' });
-          if (q) {
-            const safeQ = q.replace(/,/g, ' ');
-            query = query.or(`name.ilike.%${safeQ}%,permanent_code.ilike.%${safeQ}%,temp_code.ilike.%${safeQ}%,license_number.ilike.%${safeQ}%,technical_director.ilike.%${safeQ}%`);
-          }
-          const { data, count, error } = await query.order('permanent_code', { ascending: true }).limit(45);
-          if (!error && data) {
-            matches = data.map(mapDbFacility);
-            matches.forEach(m => {
-              if (!state.facilities.some(f => f.id === m.id)) state.facilities.push(m);
-            });
-            hintEl.textContent = q
-              ? `تم العثور على ${count} نتيجة مطابقة (يُعرض أول ${matches.length})`
-              : `إجمالي المنشآت في قاعدة البيانات: ${count} منشأة`;
-          }
-        } catch (err) {
-          matches = state.facilities;
+      // PUBLIC MODE (Not logged in)
+      if (state.liveMode && !state.currentUser) {
+        if (q.length < 2) {
+          hintEl.textContent = 'اكتب حرفين على الأقل للبحث في السجل العام للمنشآت.';
+          container.innerHTML = '';
+          return;
         }
-      } else {
-        const ql = q.toLowerCase();
-        matches = state.facilities.filter(f => {
-          if (!ql) return true;
-          return f.name.toLowerCase().includes(ql) ||
-            (f.permanent_code || '').toLowerCase().includes(ql) ||
-            (f.temp_code || '').toLowerCase().includes(ql) ||
-            (f.license_number || '').toLowerCase().includes(ql) ||
-            (f.technical_director || '').toLowerCase().includes(ql);
-        });
-        hintEl.textContent = `الوضع التجريبي: ${matches.length} نتيجة`;
-      }
-
-      if (!matches.length) {
-        container.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">لا توجد منشأة مطابقة لبحثك.</div>`;
+        try {
+          const { data, error } = await state.supabaseClient.rpc('public_search_facilities', { q });
+          if (error) throw error;
+          const rows = data || [];
+          hintEl.textContent = `نتائج الاستعلام العام: ${rows.length} منشأة`;
+          if (!rows.length) {
+            container.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">لا توجد منشأة مسجلة بهذا الاسم.</div>`;
+            return;
+          }
+          container.innerHTML = rows.map(f => renderTwoColCard([
+            ['المنشأة', f.name],
+            ['نوع المنشأة', getTypeName(f.facility_type_code)],
+            ['الموقف', f.status]
+          ], getStatusBadge(f.status), 'بيانات الاستعلام العام')).join('');
+        } catch (err) {
+          hintEl.textContent = 'تعذر تنفيذ الاستعلام العام.';
+        }
         return;
       }
 
-      container.innerHTML = matches.map(f => {
-        const codeDisplay = f.permanent_code || f.temp_code || '—';
-        const confidentialBlock = canSeeConfidential() ? `
-          <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-            <span class="text-slate-500">الرسم الهندسي: <strong class="text-slate-700">${f.engineering_drawing}</strong></span>
-            <button type="button" data-open-facility="${f.id}" class="text-teal-700 font-bold hover:underline">عرض الملف الكامل</button>
-          </div>` : `
-          <div class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-400">صلاحية استعلام إداري فقط</div>`;
+      // LOGGED-IN SMART SEARCH
+      let matches = [];
+      let reqMatches = [];
 
-        return `
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
-            <div>
-              <div class="flex items-start justify-between gap-2 mb-2">
-                <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">${codeDisplay}</span>
-                ${getStatusBadge(f.status)}
-              </div>
-              <h3 class="font-extrabold text-slate-900 text-base">${f.name}</h3>
-              <p class="text-xs text-slate-500 mt-0.5">${getTypeName(f.type)} • ${f.address}</p>
-              <div class="mt-3 space-y-1 text-xs bg-slate-50 rounded-xl p-2.5">
-                <div><span class="text-slate-500">رقم الرخصة:</span> <strong class="text-slate-800">${f.license_number}</strong></div>
-                <div><span class="text-slate-500">المدير الفني:</span> <strong class="text-teal-800">${f.technical_director}</strong></div>
-              </div>
-            </div>
-            ${confidentialBlock}
+      if (state.liveMode && state.supabaseClient && state.currentUser) {
+        if (!q) {
+          const { data, count } = await state.supabaseClient.from('facilities').select('*', { count: 'exact' }).order('permanent_code', { ascending: true }).limit(20);
+          matches = (data || []).map(mapDbFacility);
+          hintEl.textContent = `إجمالي المنشآت المسجلة: ${(count || 0).toLocaleString()} منشأة — اكتب الاسم أو العنوان أو رقم الرخصة للبحث الذكي`;
+        } else {
+          const { data: rpcData, error: rpcErr } = await state.supabaseClient.rpc('smart_search_all', { q });
+          if (!rpcErr && rpcData) {
+            matches = (rpcData.facilities || []).map(mapDbFacility);
+            reqMatches = rpcData.requests || [];
+            hintEl.textContent = `تم العثور على ${matches.length} منشأة و ${reqMatches.length} طلب ترخيص`;
+          } else {
+            const safeQ = q.replace(/,/g, ' ');
+            const { data } = await state.supabaseClient.from('facilities').select('*')
+              .or(`name.ilike.%${safeQ}%,permanent_code.ilike.%${safeQ}%,license_number.ilike.%${safeQ}%,technical_director.ilike.%${safeQ}%,address.ilike.%${safeQ}%`)
+              .limit(30);
+            matches = (data || []).map(mapDbFacility);
+            hintEl.textContent = `نتائج البحث: ${matches.length} منشأة`;
+          }
+        }
+        matches.forEach(m => { if (!state.facilities.some(f => f.id === m.id)) state.facilities.push(m); });
+      } else {
+        const ql = q.toLowerCase();
+        matches = state.facilities.filter(f => !ql || f.name.toLowerCase().includes(ql) || (f.address || '').toLowerCase().includes(ql) || (f.technical_director || '').toLowerCase().includes(ql));
+        hintEl.textContent = `الوضع التجريبي: ${matches.length} نتيجة`;
+      }
+
+      if (!matches.length && !reqMatches.length) {
+        container.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border border-rose-200 p-6 text-center space-y-3">
+            <p class="text-sm font-extrabold text-rose-800">لم يُستدل على «${q}» في قاعدة بيانات التراخيص أو طلبات الترخيص.</p>
+            <p class="text-xs text-slate-500">يمكنك مراجعة العنوان أو تسجيلها كمنشأة غير مرخصة لإدراجها في حملات الضبط.</p>
           </div>`;
+        return;
+      }
+
+      const dirCounts = {};
+      matches.forEach(m => {
+        if (m.technical_director && m.technical_director !== '—') {
+          dirCounts[m.technical_director] = (dirCounts[m.technical_director] || 0) + 1;
+        }
+      });
+
+      const facCards = matches.map(f => {
+        const codeDisplay = f.permanent_code || f.temp_code || '—';
+        const otherClinicsNote = (dirCounts[f.technical_director] || 0) > 1
+          ? `<span class="text-[11px] px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold">توجد منشآت أخرى بنفس اسم المدير الفني</span>`
+          : '';
+        const footer = canSeeConfidential() ? `
+          <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+            ${otherClinicsNote || `<span class="text-slate-400 font-mono">${codeDisplay}</span>`}
+            <button type="button" data-open-facility="${f.id}" class="text-teal-700 font-bold hover:underline">عرض الملف الكامل</button>
+          </div>` : '';
+
+        return renderTwoColCard([
+          ['المنشأة', f.name],
+          ['نوع المنشأة', getTypeName(f.type)],
+          ['رقم الترخيص', f.license_number],
+          ['تاريخ الترخيص', f.license_date],
+          ['الموقف', f.status],
+          ['التخصص المسجل', f.specialty],
+          ['العنوان بالنص', f.address],
+          ['المدير الفني', f.technical_director],
+          ['كود المجلس القومي للصحة النفسية', f.mental_health_code]
+        ], getStatusBadge(f.status), `الكود: ${codeDisplay}`, footer);
       }).join('');
+
+      const reqCards = reqMatches.map(r => renderTwoColCard([
+        ['اسم المنشأة', r.facility_name || '—'],
+        ['نوع المنشأة', getTypeName(r.facility_type_code)],
+        ['رقم الطلب (Website)', r.request_number],
+        ['نوع الخدمة', r.service_type],
+        ['التاريخ الظاهر', r.request_date],
+        ['حالة الطلب', r.status],
+        ['رقم الرخصة', r.license_number]
+      ], `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-800">طلب ترخيص</span>`, 'مسجل في طلبات الترخيص (Website)')).join('');
+
+      container.innerHTML = facCards + reqCards;
     }
 
     async function renderFacilities() {
@@ -759,6 +905,50 @@
 
     function renderInspections() {
       const list = document.getElementById('inspections-list');
+      const canPlan = ['director', 'deputy'].includes(state.role);
+      const btnPlan = document.getElementById('btn-new-plan');
+      const btnComp = document.getElementById('btn-new-complaint');
+      if (btnPlan) btnPlan.classList.toggle('hidden', !(state.insView === 'plans' && canPlan));
+      if (btnComp) btnComp.classList.toggle('hidden', state.insView !== 'complaints');
+
+      if (state.insView === 'plans') {
+        if (!state.inspectionPlans.length) {
+          list.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">لا توجد خطة مرور مسجلة بعد. ${canPlan ? 'استخدمي زر "+ إضافة للخطة" لإضافة مهام المرور.' : ''}</div>`;
+          return;
+        }
+        list.innerHTML = state.inspectionPlans.map(p => `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${p.plan_type === 'مخطط' ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-800'}">${p.plan_type}${p.unplanned_category ? ' — ' + p.unplanned_category : ''}</span>
+                <span class="text-xs font-mono font-bold text-slate-500">${p.plan_date}</span>
+              </div>
+              <h3 class="font-extrabold text-slate-900 text-sm">${p.facility_name}</h3>
+              <p class="text-xs text-slate-600"><strong>المفتشون:</strong> ${p.team_members || 'غير محدد'} ${p.notes ? '• ' + p.notes : ''}</p>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">${p.status || 'مجدول'}</span>
+          </div>`).join('');
+        return;
+      }
+
+      if (state.insView === 'complaints') {
+        if (!state.complaints.length) {
+          list.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">لا توجد شكاوى مسجلة حالياً.</div>`;
+          return;
+        }
+        list.innerHTML = state.complaints.map(cp => `
+          <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-xs text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full">${cp.source_entity || 'شكوى'}</span>
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">${cp.status || 'قيد الفحص'}</span>
+            </div>
+            <h3 class="font-extrabold text-slate-900 text-sm">${cp.facility_name}</h3>
+            <p class="text-xs text-slate-600">${cp.subject || ''}</p>
+            <p class="text-xs text-slate-500"><strong>المكلف بالفحص:</strong> ${cp.assigned_inspectors || '—'} ${cp.inspection_result ? '• <strong>النتيجة:</strong> ' + cp.inspection_result : ''}</p>
+          </div>`).join('');
+        return;
+      }
+
       if (!state.inspections.length) {
         list.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">لا توجد تقارير مرور مسجلة حتى الآن.</div>`;
         return;
@@ -783,26 +973,59 @@
         return `
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-white">${ins.code}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${ins.plan_type === 'مخطط' ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-700'}">${ins.plan_type || 'مخطط'}${ins.unplanned_category ? ' (' + ins.unplanned_category + ')' : ''}</span>
                 <span class="text-xs font-bold text-slate-600">${ins.type} • ${ins.date}</span>
                 ${ins.repeated ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs font-bold">مخالفة متكررة!</span>' : ''}
               </div>
               <span class="px-3 py-1 rounded-full text-xs font-bold ${actionColor}">${ins.action}${ins.closure_days ? ` (${ins.closure_days} يوم)` : ''}</span>
             </div>
             <h3 class="font-extrabold text-slate-900 text-sm sm:text-base">${facName}</h3>
-            <p class="text-xs text-slate-600 mt-1"><strong>المفتش:</strong> ${ins.inspector} | <strong>المخالفات:</strong> ${ins.violations || 'لا توجد مخالفات'}</p>
-            ${ins.unlicensed_report ? `<p class="text-xs text-rose-700 mt-1 font-semibold">محاضر: ${ins.unlicensed_report} ${ins.impersonation_report ? ' / ' + ins.impersonation_report : ''}</p>` : ''}
+            <p class="text-xs text-slate-600 mt-1"><strong>المفتش:</strong> ${ins.team_members || ins.inspector} | <strong>المخالفات:</strong> ${ins.violations || 'لا توجد مخالفات'}</p>
             ${directorControls}
           </div>`;
       }).join('');
     }
 
+    function isCorrOverdue(c) {
+      if (c.direction !== 'وارد') return false;
+      if (c.status !== 'مفتوح - بانتظار الرد') return false;
+      const hasReply = state.correspondence.some(o => o.direction === 'صادر' && o.linked_to === c.id);
+      if (hasReply) return false;
+      const t = new Date(c.received_at || c.date).getTime();
+      return !isNaN(t) && ((Date.now() - t) / 3600000) > 48;
+    }
+
     function renderCorrespondence() {
       const list = document.getElementById('correspondence-list');
+      const overdueItems = state.correspondence.filter(isCorrOverdue);
+      const ovBadge = document.getElementById('corr-overdue-badge');
+      if (ovBadge) ovBadge.textContent = overdueItems.length;
+
+      if (state.corrFilter === 'ENTITIES') {
+        list.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-4">
+            <form id="form-new-entity" class="flex flex-wrap gap-2">
+              <input id="ne-name" required placeholder="اسم جهة حكومية جديدة (مثال: هيئة الدواء المصرية)" class="flex-1 min-w-[220px] border rounded-xl px-3 py-2 text-xs" />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-purple-700 text-white text-xs font-bold hover:bg-purple-800">+ إضافة جهة</button>
+            </form>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${state.govEntities.map(e => `
+                <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2">
+                  <div class="font-extrabold text-sm text-slate-800">${e.name}</div>
+                  <div class="flex flex-wrap gap-1">
+                    ${(e.subs || []).map(s => `<span class="px-2 py-0.5 rounded bg-white border text-[11px] text-slate-700">${s}</span>`).join('')}
+                  </div>
+                </div>`).join('')}
+            </div>
+          </div>`;
+        return;
+      }
+
       const items = state.correspondence.filter(c => {
         if (state.corrFilter === 'ALL') return true;
-        if (state.corrFilter === 'OPEN') return c.direction === 'وارد' && c.status === 'مفتوح - بانتظار الرد';
+        if (state.corrFilter === 'OVERDUE') return isCorrOverdue(c);
         return c.direction === state.corrFilter;
       });
 
@@ -813,28 +1036,26 @@
 
       list.innerHTML = items.map(c => {
         const fac = getFacilityById(c.facility_id);
+        const overdue = isCorrOverdue(c);
         const dirBadge = c.direction === 'وارد' ? 'bg-indigo-100 text-indigo-800' : 'bg-teal-100 text-teal-800';
-        const statusBadge = c.status === 'مفتوح - بانتظار الرد' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800';
+        const statusBadge = overdue ? 'bg-rose-600 text-white' : (c.status === 'مفتوح - بانتظار الرد' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800');
+        const statusText = overdue ? 'متأخر > 48 ساعة!' : c.status;
         const replyBtn = (c.direction === 'وارد' && c.status === 'مفتوح - بانتظار الرد' && canEditCorrespondence())
-          ? `<button type="button" data-reply-corr="${c.id}" class="px-3 py-1 rounded-lg bg-teal-700 text-white text-xs font-bold hover:bg-teal-800">تسجيل رد صادر وربطه</button>`
+          ? `<button type="button" data-reply-corr="${c.id}" class="px-3 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-bold hover:bg-teal-800">الرد بصادر فوراً</button>`
           : '';
 
         return `
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="bg-white rounded-2xl border ${overdue ? 'border-rose-300' : 'border-slate-200'} p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="space-y-1">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">${c.auto_number}</span>
                 <span class="px-2 py-0.5 rounded-full text-xs font-bold ${dirBadge}">${c.direction}</span>
-                <span class="px-2 py-0.5 rounded-full text-xs font-bold ${statusBadge}">${c.status}</span>
-                <span class="text-xs text-slate-400 font-mono">ملف: ${c.case_number}</span>
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold ${statusBadge}">${statusText}</span>
+                ${c.entity_name ? `<span class="text-xs font-bold text-slate-700">${c.entity_name}${c.sub_entity ? ' / ' + c.sub_entity : ''}</span>` : ''}
+                ${c.external_ref ? `<span class="text-xs text-slate-400">خطاب: ${c.external_ref}</span>` : ''}
               </div>
               <h3 class="font-bold text-slate-900 text-sm">${c.subject}</h3>
-              <p class="text-xs text-slate-500">${fac ? fac.name : 'مكاتبة عامة'} • ${c.date} ${c.linked_to ? '• مرتبط بـ ' + c.linked_to : ''}</p>
-              <div class="flex flex-wrap gap-2 pt-1 text-xs">
-                <span class="px-2 py-0.5 rounded bg-slate-50 border border-slate-200">${c.has_incoming_scan ? '✓' : '—'} صورة الوارد</span>
-                <span class="px-2 py-0.5 rounded bg-slate-50 border border-slate-200">${c.has_endorsement_scan ? '✓' : '—'} صورة التأشيرة</span>
-                <span class="px-2 py-0.5 rounded bg-slate-50 border border-slate-200">${c.has_reply_scan ? '✓' : '—'} صورة الرد</span>
-              </div>
+              <p class="text-xs text-slate-500">${fac ? fac.name : 'مكاتبة جهات'} • ${c.date} ${c.handler_name ? '• المختص: ' + c.handler_name : ''}</p>
             </div>
             <div>${replyBtn}</div>
           </div>`;
@@ -872,15 +1093,32 @@
       const openCorr = state.correspondence.filter(c => c.direction === 'وارد' && c.status === 'مفتوح - بانتظار الرد').length;
       const closures = state.inspections.filter(i => i.action === 'قرار غلق').length;
 
+      const plannedCount = state.inspections.filter(i => i.plan_type === 'مخطط').length;
+      const unplannedCount = state.inspections.length - plannedCount;
+      const digitalDocs = state.correspondence.length + state.inspections.length + (st.requestsTotal || state.licensing.length);
+      const paperSaved = digitalDocs * 15;
+      const co2Saved = (paperSaved * 0.005).toFixed(1);
+
       document.getElementById('kpi-strip').innerHTML = [
         { label: 'إجمالي المنشآت', val: st.total.toLocaleString(), color: 'text-slate-900' },
         { label: 'منشآت مرخصة سارية', val: st.licensed.toLocaleString(), color: 'text-emerald-700' },
-        { label: 'مكاتبات بانتظار الرد', val: openCorr.toLocaleString(), color: 'text-rose-600' },
-        { label: 'قرارات غلق نشطة', val: closures.toLocaleString(), color: 'text-amber-700' }
+        { label: 'تقارير المرور (مخطط / غير)', val: `${state.inspections.length} (${plannedCount}/${unplannedCount})`, color: 'text-indigo-700' },
+        { label: 'غلق / شكاوى / وارد مفتوح', val: `${closures} / ${state.complaints.length} / ${openCorr}`, color: 'text-rose-600' }
       ].map(k => `
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
           <div class="text-xs text-slate-500 font-semibold">${k.label}</div>
-          <div class="text-2xl font-extrabold mt-1 ${k.color}">${k.val}</div>
+          <div class="text-xl sm:text-2xl font-extrabold mt-1 ${k.color}">${k.val}</div>
+        </div>`).join('');
+
+      document.getElementById('green-kpi-strip').innerHTML = [
+        { label: 'مؤشر الإدارة الخضراء (أوراق موفرة)', val: `${paperSaved.toLocaleString()} ورقة`, sub: 'نتيجة التحول الرقمي للمكاتبات والتقارير' },
+        { label: 'خفض الانبعاثات الكربونية (CO2)', val: `${co2Saved} كجم`, sub: 'مساهمة بيئية مباشرة للإدارة' },
+        { label: 'نسبة التعامل اللاورقي', val: '100% رقمي', sub: `${digitalDocs.toLocaleString()} معاملة إلكترونية موثقة` }
+      ].map(g => `
+        <div class="bg-gradient-to-l from-emerald-800 to-teal-800 text-white rounded-2xl p-4 shadow-sm">
+          <div class="text-xs text-emerald-100 font-bold">${g.label}</div>
+          <div class="text-2xl font-extrabold mt-1">${g.val}</div>
+          <div class="text-[11px] text-emerald-200 mt-1">${g.sub}</div>
         </div>`).join('');
 
       document.getElementById('audit-log-list').innerHTML = state.auditLogs.map(a => `
@@ -1074,6 +1312,51 @@
         </form>`);
     }
 
+    function openNewPlanModal() {
+      openModal('إضافة مهمة إلى خطة المرور', `
+        <form id="form-new-plan" class="space-y-3">
+          <div><label class="block text-xs font-bold mb-1">تاريخ المرور</label>
+            <input id="np-date" type="date" required class="w-full border rounded-xl px-3 py-2 text-sm" value="${new Date().toISOString().slice(0,10)}" /></div>
+          <div><label class="block text-xs font-bold mb-1">اسم المنشأة أو المنطقة</label>
+            <input id="np-fac" required class="w-full border rounded-xl px-3 py-2 text-sm" placeholder="مثال: مستشفى الهانوفيل التخصصي" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs font-bold mb-1">التصنيف</label>
+              <select id="np-ptype" class="w-full border rounded-xl px-3 py-2 text-sm">
+                <option value="مخطط">مخطط</option>
+                <option value="غير مخطط">غير مخطط</option>
+              </select></div>
+            <div><label class="block text-xs font-bold mb-1">نوع غير المخطط (إن وجد)</label>
+              <select id="np-ucat" class="w-full border rounded-xl px-3 py-2 text-sm">
+                <option value="">—</option>
+                <option value="حملة">حملة</option>
+                <option value="مسح ميداني">مسح ميداني (شارع/عمارات)</option>
+                <option value="شكوى">فحص شكوى</option>
+                <option value="بالصدفة">ضبط بالصدفة</option>
+              </select></div>
+          </div>
+          <div><label class="block text-xs font-bold mb-1">فريق المفتشين المشاركين</label>
+            <input id="np-team" required class="w-full border rounded-xl px-3 py-2 text-sm" placeholder="مثال: د/ مي، د/ علي، د/ سمية" /></div>
+          <div><label class="block text-xs font-bold mb-1">ملاحظات</label>
+            <input id="np-notes" class="w-full border rounded-xl px-3 py-2 text-sm" /></div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-700 text-white font-bold hover:bg-indigo-800">حفظ في الخطة</button>
+        </form>`);
+    }
+
+    function openNewComplaintModal() {
+      openModal('تسجيل شكوى جديدة', `
+        <form id="form-new-complaint" class="space-y-3">
+          <div><label class="block text-xs font-bold mb-1">الجهة الوارد منها الشكوى</label>
+            <input id="ncp-src" required class="w-full border rounded-xl px-3 py-2 text-sm" placeholder="مثال: خدمة المواطنين / النيابة / مواطن" /></div>
+          <div><label class="block text-xs font-bold mb-1">اسم المنشأة المشكو في حقها</label>
+            <input id="ncp-fac" required class="w-full border rounded-xl px-3 py-2 text-sm" /></div>
+          <div><label class="block text-xs font-bold mb-1">موضوع الشكوى</label>
+            <textarea id="ncp-subj" rows="2" required class="w-full border rounded-xl px-3 py-2 text-sm"></textarea></div>
+          <div><label class="block text-xs font-bold mb-1">المفتش المكلف بالفحص</label>
+            <input id="ncp-insp" class="w-full border rounded-xl px-3 py-2 text-sm" placeholder="د/ بسمة، د/ ..." /></div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 text-white font-bold hover:bg-amber-700">حفظ الشكوى</button>
+        </form>`);
+    }
+
     function openNewCorrModal() {
       const fOpts = `<option value="">مكاتبة عامة</option>` +
         state.facilities.slice(0, 100).map(f => `<option value="${f.id}">${f.name}</option>`).join('');
@@ -1230,6 +1513,49 @@
       document.getElementById('btn-clear-search').addEventListener('click', () => {
         document.getElementById('quick-search-input').value = '';
         renderQuickSearch();
+      });
+      document.getElementById('btn-banner-login').addEventListener('click', openLoginModal);
+
+      document.getElementById('btn-voice-search').addEventListener('click', () => {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { showToast('المتصفح لا يدعم البحث الصوتي — استخدمي Chrome أو Edge', 'error'); return; }
+        const rec = new SR();
+        rec.lang = 'ar-EG';
+        rec.interimResults = false;
+        showToast('تحدثي الآن... (جاري الاستماع)');
+        rec.onresult = (ev) => {
+          const text = ev.results[0][0].transcript;
+          document.getElementById('quick-search-input').value = text;
+          renderQuickSearch();
+        };
+        rec.onerror = () => showToast('تعذر التقاط الصوت، حاولي مرة أخرى', 'error');
+        rec.start();
+      });
+
+      document.querySelectorAll('.ins-view-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.insView = btn.dataset.insView;
+          document.querySelectorAll('.ins-view-btn').forEach(b => {
+            b.className = b === btn
+              ? 'ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 text-white'
+              : 'ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700';
+          });
+          renderInspections();
+        });
+      });
+
+      document.getElementById('btn-new-plan').addEventListener('click', openNewPlanModal);
+      document.getElementById('btn-new-complaint').addEventListener('click', openNewComplaintModal);
+      document.getElementById('btn-export-corr-csv').addEventListener('click', () => {
+        let csv = '\uFEFFالنوع,الرقم,الجهة,الإدارة الفرعية,التاريخ,الموضوع,الحالة\n';
+        state.correspondence.forEach(c => {
+          csv += `${c.direction},"${c.auto_number}","${c.entity_name || ''}","${c.sub_entity || ''}","${c.date}","${(c.subject || '').replace(/"/g, '""')}","${c.status}"\n`;
+        });
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'correspondence_export.csv';
+        a.click();
       });
 
       document.getElementById('filter-type').addEventListener('change', () => {
@@ -1548,6 +1874,66 @@
           }
           showToast(`تم إنشاء حساب: ${fullName}`);
           e.target.reset();
+          return;
+        }
+
+        if (e.target.id === 'form-new-plan') {
+          const payload = {
+            plan_date: document.getElementById('np-date').value,
+            facility_name: document.getElementById('np-fac').value.trim(),
+            plan_type: document.getElementById('np-ptype').value,
+            unplanned_category: document.getElementById('np-ucat').value || null,
+            team_members: document.getElementById('np-team').value.trim(),
+            notes: document.getElementById('np-notes').value.trim(),
+            created_by: state.currentUser ? state.currentUser.id : null
+          };
+          if (state.liveMode && state.supabaseClient && state.currentUser) {
+            const { error } = await state.supabaseClient.from('inspection_plans').insert(payload);
+            if (error) { showToast('خطأ: ' + error.message, 'error'); return; }
+            closeModal();
+            await loadUserProfileAndData();
+          } else {
+            state.inspectionPlans.unshift(payload);
+            closeModal();
+            renderInspections();
+          }
+          showToast('تمت الإضافة لخطة المرور');
+          return;
+        }
+
+        if (e.target.id === 'form-new-complaint') {
+          const payload = {
+            source_entity: document.getElementById('ncp-src').value.trim(),
+            facility_name: document.getElementById('ncp-fac').value.trim(),
+            subject: document.getElementById('ncp-subj').value.trim(),
+            assigned_inspectors: document.getElementById('ncp-insp').value.trim()
+          };
+          if (state.liveMode && state.supabaseClient && state.currentUser) {
+            const { error } = await state.supabaseClient.from('complaints').insert(payload);
+            if (error) { showToast('خطأ: ' + error.message, 'error'); return; }
+            closeModal();
+            await loadUserProfileAndData();
+          } else {
+            state.complaints.unshift(payload);
+            closeModal();
+            renderInspections();
+          }
+          showToast('تم تسجيل الشكوى');
+          return;
+        }
+
+        if (e.target.id === 'form-new-entity') {
+          const name = document.getElementById('ne-name').value.trim();
+          if (!name) return;
+          if (state.liveMode && state.supabaseClient && state.currentUser) {
+            const { error } = await state.supabaseClient.from('gov_entities').insert({ name, subs: [] });
+            if (error) { showToast('خطأ: ' + error.message, 'error'); return; }
+            await loadUserProfileAndData();
+          } else {
+            state.govEntities.push({ id: 'e' + Date.now(), name, subs: [] });
+            renderCorrespondence();
+          }
+          showToast('تمت إضافة الجهة');
           return;
         }
 
