@@ -82,6 +82,7 @@
       <button type="button" data-tab="correspondence" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">الصادر والوارد</button>
       <button type="button" data-tab="licensing" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">المعاينات والترخيص</button>
       <button type="button" data-tab="kpis" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">مؤشرات الأداء</button>
+      <button type="button" data-tab="library" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">المكتبة والاشتراطات وجهار</button>
       <button type="button" data-tab="dashboard" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">الأمان والأثر البيئي</button>
     </nav>
   </header>
@@ -142,10 +143,10 @@
           <select id="filter-specialty" class="border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white font-semibold max-w-[180px]">
             <option value="ALL">كل التخصصات</option>
           </select>
-          <div class="flex items-center gap-1">
-            <input id="fac-search-input" name="fac_filter_q" type="search" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="بحث بالاسم/العنوان/الترخيص..." class="border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white w-48" />
+          <form class="flex items-center gap-1" autocomplete="off" role="search" onsubmit="return false;">
+            <input id="fac-search-input" name="fac_filter_lookup_q" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-autocomplete="none" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" readonly onfocus="this.removeAttribute('readonly');" onpointerdown="this.removeAttribute('readonly');" placeholder="بحث بالاسم/العنوان/الترخيص..." class="border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white w-48" />
             <button id="btn-fac-search" type="button" class="px-3 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800">بحث</button>
-          </div>
+          </form>
           <select id="filter-contract" class="border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white font-semibold">
             <option value="ALL">كل العقود</option>
             <option value="تمليك">تمليك</option>
@@ -155,9 +156,13 @@
           <label class="flex items-center gap-1.5 text-xs font-bold text-teal-800 bg-teal-50 border border-teal-200 rounded-xl px-3 py-2 cursor-pointer">
             <input id="filter-mental-only" type="checkbox" /> المجلس القومي للصحة النفسية فقط
           </label>
+          <label class="flex items-center gap-1.5 text-xs font-bold text-purple-800 bg-purple-50 border border-purple-200 rounded-xl px-3 py-2 cursor-pointer">
+            <input id="filter-ngo-only" type="checkbox" onchange="renderFacilities()" /> جمعيات التضامن فقط
+          </label>
           <span id="fac-top-count" class="px-3 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 text-xs sm:text-sm font-extrabold">إجمالي المطابق: 0</span>
         </div>
         <button type="button" onclick="exportFacilitiesExcel()" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold hover:bg-emerald-100">📥 تصدير سجل المنشآت</button>
+          <button type="button" onclick="exportNgoSocialReportExcel()" class="px-3 py-2 rounded-xl bg-purple-50 text-purple-800 border border-purple-200 text-xs sm:text-sm font-bold hover:bg-purple-100">📥 تقرير جمعيات التضامن</button>
           <button id="btn-new-facility" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800 transition">
           + تسجيل منشأة جديدة
         </button>
@@ -203,6 +208,7 @@
           <button type="button" data-ins-view="reports" class="ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 text-white">سجل المرور والقرارات</button>
           <button type="button" data-ins-view="plans" class="ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">خطة المرور (مخطط / غير مخطط)</button>
           <button type="button" data-ins-view="complaints" class="ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">الشكاوى</button>
+          <button type="button" data-ins-view="suggestions" class="ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200">🎯 مقترحات المرور (<span id="ins-suggestions-count">0</span>)</button>
         </div>
         <div class="flex flex-wrap gap-2">
           <button type="button" onclick="exportInspectionsExcel()" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold hover:bg-emerald-100">📥 تصدير سجل المرور</button>
@@ -293,6 +299,28 @@
     </section>
 
     <!-- TAB 6: Dashboard, Green Management & Security Audit -->
+    <!-- TAB 5B: Reference Library, Requirements, Coded Forms & GAHAR -->
+    <section id="tab-library" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">المكتبة المرجعية الرسمية والاشتراطات والنماذج وجهار</h2>
+            <p class="text-xs text-slate-500">القوانين والقرارات، اشتراطات التراخيص للمعاينات، النماذج الرسمية بأكوادها الموحدة، وأدلة اعتماد GAHAR 2025–2026.</p>
+          </div>
+          <span id="lib-count-badge" class="px-3 py-1.5 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-xs font-extrabold">104 مستند</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" data-lib-sec="ALL" class="lib-sec-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 text-white">الكل</button>
+          <button type="button" data-lib-sec="laws" class="lib-sec-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">القوانين والقرارات والمنشورات (21)</button>
+          <button type="button" data-lib-sec="requirements" class="lib-sec-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">الاشتراطات والأوراق المطلوبة (18)</button>
+          <button type="button" data-lib-sec="forms" class="lib-sec-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">نماذج المرور والمحاضر المكودة (52)</button>
+          <button type="button" data-lib-sec="gahar" class="lib-sec-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">أدلة اعتماد GAHAR (13)</button>
+          <input id="lib-search-input" type="search" autocomplete="off" data-lpignore="true" data-form-type="other" readonly onfocus="this.removeAttribute('readonly');" onpointerdown="this.removeAttribute('readonly');" placeholder="ابحثي باسم القانون، الكود، أو نوع المنشأة..." class="flex-1 min-w-[220px] border border-slate-300 rounded-xl px-3 py-1.5 text-xs bg-white" oninput="renderLibrary()" />
+        </div>
+      </div>
+      <div id="library-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
     <section id="tab-dashboard" class="tab-panel hidden space-y-4">
       <div id="kpi-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
       <div id="green-kpi-strip" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
@@ -784,6 +812,7 @@
       state.activeTab = tabName;
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       document.getElementById('tab-' + tabName).classList.remove('hidden');
+      if (tabName === 'library') renderLibrary();
       document.querySelectorAll('.nav-btn').forEach(b => {
         if (b.dataset.tab === tabName) {
           b.classList.remove('tab-idle');
@@ -877,9 +906,9 @@
 
       if (state.liveMode && state.supabaseClient && state.currentUser) {
         if (!q) {
-          const { data, count } = await state.supabaseClient.from('facilities').select('*', { count: 'exact' }).order('permanent_code', { ascending: true }).limit(20);
-          matches = (data || []).map(mapDbFacility);
-          hintEl.textContent = `إجمالي المنشآت المسجلة: ${(count || 0).toLocaleString()} منشأة — اكتب الاسم أو العنوان أو رقم الرخصة للبحث الذكي`;
+          hintEl.textContent = 'اكتب اسم المنشأة أو العنوان أو رقم الرخصة للبحث الذكي (تُفرغ النتائج تلقائياً عند المسح).';
+          container.innerHTML = '';
+          return;
         } else {
           const parsedQ = smartParseQuery(q);
           const searchQ = parsedQ || q;
@@ -1063,6 +1092,23 @@
       if (btnPlan) btnPlan.classList.toggle('hidden', !(state.insView === 'plans' && canPlan));
       if (btnComp) btnComp.classList.toggle('hidden', state.insView !== 'complaints');
 
+      if (state.insView === 'suggestions') {
+        const sugs = getInspectionSuggestions();
+        if (!sugs.length) {
+          list.innerHTML = `<div class="bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">لا توجد منشآت مقترحة معلقة حالياً — كل الأولويات تم إدراجها أو المرور عليها.</div>`;
+          return;
+        }
+        list.innerHTML = `<div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 font-bold">🎯 أولويات ومقترحات المرور لدكتورة آية والنواب: اضغطي <b>➕ أضف للخطة</b> لإدراج المنشأة وتوزيعها، وتُزال تلقائياً فور تسجيل المرور.</div>` + sugs.slice(0, 100).map(s => `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="font-extrabold text-slate-900 text-sm">${escapeHtml(s.name)} <span class="text-xs font-mono text-teal-700">(${escapeHtml(s.code)})</span></div>
+              <div class="text-xs text-slate-600 mt-0.5">${escapeHtml(s.type)} | المنطقة: ${escapeHtml(s.district)} | العنوان: ${escapeHtml(s.address)}</div>
+              <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">${escapeHtml(s.reason)}</span>
+            </div>
+            <button type="button" onclick="addSuggestionToPlan('${escapeHtml(s.name).replace(/'/g, '')}', '${escapeHtml(s.reason).replace(/'/g, '')}')" class="px-3.5 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800 shrink-0">➕ أضف للخطة</button>
+          </div>`).join('');
+        return;
+      }
       if (state.insView === 'plans') {
         if (!state.inspectionPlans.length) {
           list.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">لا توجد خطة مرور مسجلة بعد. ${canPlan ? 'استخدمي زر "+ إضافة للخطة" لإضافة مهام المرور.' : ''}</div>`;
@@ -1477,14 +1523,15 @@
           <div class="grid grid-cols-2 gap-2">
             <div><label class="block font-bold mb-1">نوع المرور</label>
               <select id="ni-type" class="w-full border rounded-xl px-3 py-2">
-                <option value="مرور دوري">مرور دوري</option>
-                <option value="إعادة مرور">إعادة مرور</option>
+                <option value="دوري">دوري</option>
+                <option value="بناءً على شكوى">بناءً على شكوى</option>
+                <option value="إعادة معاينة">إعادة معاينة</option>
+                <option value="طارئ">طارئ</option>
+                <option value="تنفيذ قرار">تنفيذ قرار</option>
+                <option value="معاينة إعادة فتح">معاينة إعادة فتح</option>
                 <option value="مرور تلافي">مرور تلافي (قبل الفتح)</option>
-                <option value="مرور معاينة">مرور معاينة</option>
                 <option value="حملة">حملة</option>
-                <option value="شكوى">شكوى</option>
                 <option value="مسح ميداني">مسح ميداني</option>
-                <option value="ضبط غير مرخص">ضبط غير مرخص</option>
               </select></div>
             <div><label class="block font-bold mb-1">تاريخ المرور</label>
               <input id="ni-date" type="date" value="${new Date().toISOString().slice(0,10)}" class="w-full border rounded-xl px-3 py-2" /></div>
@@ -1505,10 +1552,35 @@
             <label class="block font-bold mb-1 text-rose-800">رقم حديدة الكهرباء (للمنشأة غير المرخصة)</label>
             <input id="ni-elec-no" class="w-full border border-rose-300 rounded-xl px-3 py-2 bg-rose-50/40" placeholder="رقم اللوحة / الحديدة" />
           </div>
-          <div class="flex flex-wrap gap-3 items-center">
-            <label class="flex items-center gap-1.5 font-bold text-indigo-800">
-              <input id="ni-impersonation" type="checkbox" onchange="if(this.checked){const v=document.getElementById('ni-viol'); if(!v.value.includes('انتحال صفة')) v.value=(v.value?v.value+'، ':'')+'انتحال صفة';}" /> محضر انتحال صفة
-            </label>
+          <div><label class="block font-bold mb-1">نتيجة / قرار التفتيش الرسمي</label>
+            <select id="ni-outcome" class="w-full border rounded-xl px-3 py-2 bg-white font-bold">
+              <option value="مطابق للاشتراطات">مطابق للاشتراطات</option>
+              <option value="وجود سلبيات تستوجب الإنذار">وجود سلبيات تستوجب الإنذار</option>
+              <option value="محضر إثبات حالة">محضر إثبات حالة</option>
+              <option value="إغلاق إداري عاجل (توصية بإغلاق إداري)">إغلاق إداري عاجل (توصية بإغلاق إداري)</option>
+              <option value="تم تلافي الملاحظات">تم تلافي الملاحظات</option>
+              <option value="عدم تلافي المخالفات">عدم تلافي المخالفات</option>
+              <option value="تم التنفيذ والإغلاق">تم التنفيذ والإغلاق</option>
+            </select></div>
+          <div class="p-2.5 rounded-xl bg-rose-50/60 border border-rose-200 space-y-2">
+            <div class="font-bold text-rose-900">⚖️ المحاضر الرسمية (القسم / هيئة الدواء):</div>
+            <div class="flex flex-wrap gap-3 items-center">
+              <label class="flex items-center gap-1.5 font-bold text-indigo-900">
+                <input id="ni-impersonation" type="checkbox" onchange="if(this.checked){const v=document.getElementById('ni-viol'); if(!v.value.includes('محضر انتحال صفة')) v.value=(v.value?v.value+'، ':'')+'محضر انتحال صفة';}" /> محضر انتحال صفة
+              </label>
+              <label class="flex items-center gap-1.5 font-bold text-amber-900">
+                <input id="ni-exceed-scope" type="checkbox" onchange="if(this.checked){const v=document.getElementById('ni-viol'); if(!v.value.includes('محضر تجاوز صلاحيات')) v.value=(v.value?v.value+'، ':'')+'محضر تجاوز صلاحيات';}" /> محضر تجاوز صلاحيات
+              </label>
+              <label class="flex items-center gap-1.5 font-bold text-teal-900">
+                <input id="ni-eda-check" type="checkbox" onchange="document.getElementById('ni-eda-box').classList.toggle('hidden', !this.checked);" /> محضر هيئة الدواء المصرية
+              </label>
+            </div>
+            <div id="ni-eda-box" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
+              <input id="ni-eda-num" placeholder="رقم محضر هيئة الدواء" class="border rounded-lg px-2 py-1 bg-white" />
+              <input id="ni-eda-yr" type="number" value="2026" placeholder="السنة" class="border rounded-lg px-2 py-1 bg-white" />
+              <input id="ni-eda-police" placeholder="قسم الشرطة" class="border rounded-lg px-2 py-1 bg-white" />
+              <input id="ni-eda-insp" placeholder="اسم المفتش" class="border rounded-lg px-2 py-1 bg-white" />
+            </div>
           </div>
           <div><label class="block font-bold mb-1">المخالفات / السلبيات المرصودة</label>
             <textarea id="ni-viol" rows="2" class="w-full border rounded-xl px-3 py-2" placeholder="اكتبي المخالفات أو اتركيه فارغاً لو سليم"></textarea></div>
@@ -2819,35 +2891,73 @@
     });
 
     document.getElementById('btn-new-closure')?.addEventListener('click', () => {
+      const tOpts = FACILITY_TYPES.map(t => `<option value="${t.code}">${t.name}</option>`).join('');
+      const sug = nextSuggestedDecisionNo('قرار غلق', 2026);
       openModal('تسجيل قرار غلق أو فتح (د. أماني)', `
         <form id="form-new-closure" class="space-y-3 text-xs">
-          <input id="nc-fac" required placeholder="اسم المنشأة" class="w-full border rounded-xl px-3 py-2" />
           <div class="grid grid-cols-3 gap-2">
-            <select id="nc-type" class="border rounded-xl px-2 py-2 font-bold"><option value="قرار غلق">قرار غلق</option><option value="قرار فتح">قرار فتح</option></select>
-            <input id="nc-num" required placeholder="رقم القرار" class="border rounded-xl px-2 py-2" />
+            <select id="nc-ftype" class="border rounded-xl px-2 py-2 font-bold">${tOpts}</select>
+            <select id="nc-lic-mode" onchange="document.getElementById('nc-lic-wrap').classList.toggle('hidden', this.value==='غير مرخص');" class="border rounded-xl px-2 py-2 font-bold">
+              <option value="مرخص">مرخص</option>
+              <option value="غير مرخص">غير مرخص</option>
+            </select>
+            <div id="nc-lic-wrap" class="flex gap-1">
+              <input id="nc-lic" placeholder="رقم الترخيص" class="w-full border rounded-xl px-2 py-2" />
+              <button type="button" onclick="smartLookupFacilityByLic(document.getElementById('nc-ftype').value, document.getElementById('nc-lic').value, 'nc-fac', 'nc-fac-code', 'nc-fac-id')" class="px-2 rounded-xl bg-teal-700 text-white font-bold">جلب</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input id="nc-fac" required placeholder="اسم المنشأة (يُجلب تلقائياً أو يُكتب لغير المرخص)" class="col-span-2 border rounded-xl px-3 py-2 font-bold" />
+            <input id="nc-fac-code" readonly placeholder="كود المنشأة" class="border rounded-xl px-2 py-2 bg-slate-50 font-mono" dir="ltr" />
+            <input id="nc-fac-id" type="hidden" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <select id="nc-type" onchange="document.getElementById('nc-num').value=nextSuggestedDecisionNo(this.value, document.getElementById('nc-yr').value);" class="border rounded-xl px-2 py-2 font-bold"><option value="قرار غلق">قرار غلق</option><option value="قرار فتح">قرار فتح</option></select>
+            <div><input id="nc-num" required value="${sug}" placeholder="رقم القرار (مقترح تلقائياً)" class="w-full border rounded-xl px-2 py-2 font-bold" title="مقترح تلقائياً ويمكن تعديله يدوياً لو في رقم محجوز" /></div>
             <input id="nc-yr" type="number" value="2026" class="border rounded-xl px-2 py-2" />
           </div>
-          <div class="grid grid-cols-3 gap-2">
-            <div><label class="block font-bold">تاريخ الصدور</label><input id="nc-issue" type="date" class="w-full border rounded-xl px-2 py-1.5" /></div>
-            <div><label class="block font-bold">تاريخ التنفيذ</label><input id="nc-exec" type="date" class="w-full border rounded-xl px-2 py-1.5" /></div>
-            <div><label class="block font-bold">مهلة الغلق (يوم)</label><input id="nc-grace" type="number" max="30" placeholder="حتى 30" class="w-full border rounded-xl px-2 py-1.5" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block font-bold">تاريخ الصدور (د. أماني)</label><input id="nc-issue" type="date" class="w-full border rounded-xl px-2 py-1.5" /></div>
+            <div><label class="block font-bold">المهلة من التأشيرة (يوم)</label><input id="nc-grace" type="number" max="30" placeholder="حتى 30 يوم" class="w-full border rounded-xl px-2 py-1.5" /></div>
           </div>
+          <div class="p-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">ℹ️ <b>تاريخ التنفيذ</b> يتحدث تلقائياً من شيت المرورات بمجرد تسجيل "تم التنفيذ والإغلاق".</div>
           <input id="nc-in-ref" placeholder="رقم طلب الفتح بالوارد (إن وجد)" class="w-full border rounded-xl px-3 py-2" />
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <label class="block font-bold text-slate-700">📄 ملف القرار PDF (يُرفع لـ OneDrive بكود CLS/OPEN):</label>
+            <input id="nc-pdf-file" type="file" accept="application/pdf" class="w-full text-[11px]" />
+            <input id="nc-pdf-url" placeholder="رابط ملف الـ PDF على OneDrive (أو يُحفظ تلقائياً بعد الربط)" class="w-full border rounded-lg px-2 py-1 bg-white" />
+          </div>
           <textarea id="nc-reason" rows="2" placeholder="السبب / التفاصيل" class="w-full border rounded-xl px-3 py-2"></textarea>
           <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-700 text-white font-bold">حفظ القرار</button>
         </form>`);
     });
 
     document.getElementById('btn-new-revocation')?.addEventListener('click', () => {
+      const tOpts = FACILITY_TYPES.map(t => `<option value="${t.code}">${t.name}</option>`).join('');
+      const sug = nextSuggestedDecisionNo('revocation', 2026);
       openModal('تسجيل قرار إلغاء ترخيص نهائي', `
         <form id="form-new-revocation" class="space-y-3 text-xs">
-          <input id="nr-fac" required placeholder="اسم المنشأة" class="w-full border rounded-xl px-3 py-2" />
+          <div class="grid grid-cols-3 gap-2">
+            <select id="nr-ftype" class="border rounded-xl px-2 py-2 font-bold">${tOpts}</select>
+            <input id="nr-lic" placeholder="رقم الترخيص" class="border rounded-xl px-2 py-2" />
+            <button type="button" onclick="smartLookupFacilityByLic(document.getElementById('nr-ftype').value, document.getElementById('nr-lic').value, 'nr-fac', 'nr-fac-code', 'nr-fac-id')" class="px-2 rounded-xl bg-teal-700 text-white font-bold">جلب الاسم</button>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input id="nr-fac" required placeholder="اسم المنشأة" class="col-span-2 border rounded-xl px-3 py-2 font-bold" />
+            <input id="nr-fac-code" readonly placeholder="كود المنشأة" class="border rounded-xl px-2 py-2 bg-slate-50 font-mono" dir="ltr" />
+            <input id="nr-fac-id" type="hidden" />
+          </div>
           <div class="grid grid-cols-3 gap-2">
             <select id="nr-src" class="border rounded-xl px-2 py-2 font-bold"><option value="رأي الشؤون القانونية">رأي الشؤون القانونية</option><option value="بناءً على طلب">بناءً على طلب</option></select>
-            <input id="nr-num" placeholder="رقم القرار" class="border rounded-xl px-2 py-2" />
+            <input id="nr-num" value="${sug}" placeholder="رقم القرار (مقترح)" class="border rounded-xl px-2 py-2 font-bold" />
             <input id="nr-yr" type="number" value="2026" class="border rounded-xl px-2 py-2" />
           </div>
           <input id="nr-date" type="date" class="w-full border rounded-xl px-3 py-2" />
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <label class="block font-bold text-slate-700">📄 ملف قرار الإلغاء PDF (يُرفع لـ OneDrive بكود REV):</label>
+            <input id="nr-pdf-file" type="file" accept="application/pdf" class="w-full text-[11px]" />
+            <input id="nr-pdf-url" placeholder="رابط ملف الـ PDF على OneDrive (أو يُحفظ تلقائياً بعد الربط)" class="w-full border rounded-lg px-2 py-1 bg-white" />
+          </div>
           <textarea id="nr-legal" rows="2" placeholder="رأي الشؤون القانونية ورقم الإحالة" class="w-full border rounded-xl px-3 py-2"></textarea>
           <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-800 text-white font-bold">حفظ قرار الإلغاء</button>
         </form>`);
@@ -3086,13 +3196,18 @@
 
     function updateEndorseAlertBadge() {
       const btn = document.getElementById('btn-endorse-alert');
-      const cntEl = document.getElementById('endorse-alert-count');
-      if (!btn || !cntEl) return;
+      if (!btn) return;
       const pending = (state.inspections || []).filter(i => !i.endorsement_action).length;
       const isBoss = ['director', 'deputy'].includes(state.role);
-      if (isBoss && state.currentUser && pending > 0) {
-        cntEl.textContent = pending;
+      if (isBoss && state.currentUser) {
         btn.classList.remove('hidden');
+        if (pending > 0) {
+          btn.className = 'text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-amber-200 text-amber-950 border border-amber-500 font-extrabold hover:bg-amber-300 transition flex items-center gap-1.5';
+          btn.innerHTML = `<span>🔔 بانتظار التأشيرة</span><span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-black">${pending}</span>`;
+        } else {
+          btn.className = 'text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-300 font-bold hover:bg-slate-200 transition flex items-center gap-1.5';
+          btn.innerHTML = `<span>🔔 التأشيرات</span><span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-slate-300 text-slate-700 text-[11px] font-bold">0</span>`;
+        }
       } else {
         btn.classList.add('hidden');
       }
@@ -3203,6 +3318,204 @@
     function exportFacilitiesExcel() {
       const rows = (state.facilities || []).map(f => ({ 'الكود': f.permanent_code || f.temp_code || '', 'اسم المنشأة': f.name, 'النوع': getTypeName(f.type), 'الحالة': f.status, 'رقم الرخصة': f.license_number || '', 'التخصص': f.specialty || '', 'المدير الفني': f.technical_director || '', 'العنوان': f.address || '' }));
       downloadExcelRows(rows, 'سجل المنشآت', 'سجل_المنشآت_الأساسي.xlsx');
+    }
+
+
+    // =========================================================================
+    // PHASE 2B UPGRADES: Autofill Shield, Library, NGOs, Smart Lookup, Reports
+    // =========================================================================
+    const LIBRARY_ITEMS = [{"sec": "forms", "code": "FRM-LIC-D046", "ref": "D046", "name": "رخصة البصريات (نموذج إصدار) [D046].docx", "loc": "أنشطة ومنشآت أخرى", "url": "https://docs.google.com/document/d/1pGuFZ4J8qw_hgkfxjxmNQHavxUlHzEFm/edit"}, {"sec": "forms", "code": "FRM-LIC-D046", "ref": "D046", "name": "رخصة البصريات (نموذج إصدار) [D046].pdf", "loc": "أنشطة ومنشآت أخرى", "url": "https://drive.google.com/file/d/1XrAYuHF_-9yECvp-n4aGDzzQ6FSABTn7/view"}, {"sec": "forms", "code": "FRM-LIC-D047", "ref": "D047", "name": "رخصة دار النقاهة (نموذج إصدار) [D047].docx", "loc": "أنشطة ومنشآت أخرى", "url": "https://docs.google.com/document/d/15X5Kgi9iU_eQDOf3tUfhrjSe23wQlgC3/edit"}, {"sec": "forms", "code": "FRM-LIC-D047", "ref": "D047", "name": "رخصة دار النقاهة (نموذج إصدار) [D047].pdf", "loc": "أنشطة ومنشآت أخرى", "url": "https://drive.google.com/file/d/14wMwCEeofxqd7P8E_Yxw_qhEmIz-X94i/view"}, {"sec": "forms", "code": "FRM-LIC-SPC-04-01", "ref": "SPC-04-01", "name": "SPC-04-01 - رخصة عيادات تخصصية (نموذج إصدار).docx", "loc": "العيادات الخاصة والتخصصية", "url": "https://docs.google.com/document/d/1ET9KqKYF3wm5qSb6jNHNzQBhNwVpgatU/edit"}, {"sec": "forms", "code": "FRM-LIC-SPC-04-01", "ref": "SPC-04-01", "name": "SPC-04-01 - رخصة عيادات تخصصية (نموذج إصدار).pdf", "loc": "العيادات الخاصة والتخصصية", "url": "https://drive.google.com/file/d/1ctvXoOlyV9rChbJhOuqD-8v4rG8fR1TI/view"}, {"sec": "forms", "code": "FRM-LIC-PRC-04-01", "ref": "PRC-04-01", "name": "PRC-04-01 - رخصة عيادة خاصة (نموذج إصدار).docx", "loc": "العيادات الخاصة والتخصصية", "url": "https://docs.google.com/document/d/1QpSYddsSAi1otFDo_WyCZeAAWVdwb3OM/edit"}, {"sec": "forms", "code": "FRM-LIC-PRC-04-01", "ref": "PRC-04-01", "name": "PRC-04-01 - رخصة عيادة خاصة (نموذج إصدار).pdf", "loc": "العيادات الخاصة والتخصصية", "url": "https://drive.google.com/file/d/17_2om7SNs3ikLd5Ajla76KBJS5qTUJ9Q/view"}, {"sec": "forms", "code": "FRM-LIC-CEN-04-01", "ref": "CEN-04-01", "name": "CEN-04-01 - رخصة مركز طبي تخصصي (نموذج إصدار).docx", "loc": "المراكز الطبية", "url": "https://docs.google.com/document/d/18Mo7zJJwL7EMgYP-NZKzmxAieBQwQ1Ti/edit"}, {"sec": "forms", "code": "FRM-LIC-CEN-04-01", "ref": "CEN-04-01", "name": "CEN-04-01 - رخصة مركز طبي تخصصي (نموذج إصدار).pdf", "loc": "المراكز الطبية", "url": "https://drive.google.com/file/d/1YHnzEJfOLY2kftM4TBTAnijmrKJ32UVo/view"}, {"sec": "forms", "code": "FRM-LIC-HOS-04-01", "ref": "HOS-04-01", "name": "HOS-04-01 - رخصة مستشفى (نموذج إصدار).docx", "loc": "المستشفيات", "url": "https://docs.google.com/document/d/1Ffr0Iy7uEnB1pVBfDHIcgFIMGTx3Jly8/edit"}, {"sec": "forms", "code": "FRM-LIC-HOS-04-01", "ref": "HOS-04-01", "name": "HOS-04-01 - رخصة مستشفى (نموذج إصدار).pdf", "loc": "المستشفيات", "url": "https://drive.google.com/file/d/1nji02EDIt5XN_2DrU_EoCSeE3EbLklvD/view"}, {"sec": "requirements", "code": "HOS-03-02", "ref": "HOS-03-02", "name": "HOS-03-02 - نماذج دفاتر المستشفيات الخاصة.pdf", "loc": "المستشفيات", "url": "https://drive.google.com/file/d/1uKTvbSvtupBmdgoDWZwqleTGDp9TTf9C/view"}, {"sec": "forms", "code": "FRM-REQ-TMPOPN", "ref": "RQ-01", "name": "RQ-01 - طلب فتح مؤقت.docx", "loc": "الفتح والغلق الإداري والمكاتبات / طلبات الجمهور", "url": "https://docs.google.com/document/d/1PIdChQfKyPCe1SIc06BrAWVzMxkJbYs-/edit"}, {"sec": "forms", "code": "FRM-REQ-TMPOPN", "ref": "RQ-01", "name": "RQ-01 - طلب فتح مؤقت.pdf", "loc": "الفتح والغلق الإداري والمكاتبات / طلبات الجمهور", "url": "https://drive.google.com/file/d/16Fzmv7ubLnTAJFjBzhdy0db068-L-gZq/view"}, {"sec": "forms", "code": "FRM-REQ-UNS", "ref": "RQ-02", "name": "RQ-02 - طلب فتح إلغاء وقف مؤقت.pdf", "loc": "الفتح والغلق الإداري والمكاتبات / طلبات الجمهور", "url": "https://drive.google.com/file/d/1PurU6Yj7R6Y-8H3sXQ2Wzvf_r12g7uap/view"}, {"sec": "forms", "code": "FRM-CLS-MIN", "ref": "IN-01", "name": "IN-01 - محضر غلق إداري.docx", "loc": "الفتح والغلق الإداري والمكاتبات / أدوات المفتشين", "url": "https://docs.google.com/document/d/1l6BsxHiAr9hMemGvckvPshSVzTQzHTSV/edit"}, {"sec": "forms", "code": "FRM-CLS-MIN", "ref": "IN-01", "name": "IN-01 - محضر غلق إداري.pdf", "loc": "الفتح والغلق الإداري والمكاتبات / أدوات المفتشين", "url": "https://drive.google.com/file/d/1EYSsBjfRuBHFD7RlRqrpqXnt9-z_15-F/view"}, {"sec": "forms", "code": "FRM-OPN-MIN", "ref": "IN-02", "name": "IN-02 - محضر فتح.docx", "loc": "الفتح والغلق الإداري والمكاتبات / أدوات المفتشين", "url": "https://docs.google.com/document/d/1nsyxzQh-dFXpWWNqfHezm3dlD5ehjg9U/edit"}, {"sec": "forms", "code": "FRM-OPN-MIN", "ref": "IN-02", "name": "IN-02 - محضر فتح.pdf", "loc": "الفتح والغلق الإداري والمكاتبات / أدوات المفتشين", "url": "https://drive.google.com/file/d/1OWmtJVCgoMfKO7RLZ1Zrx0JRvsbNGYyY/view"}, {"sec": "forms", "code": "FRM-CLS-RPT", "ref": "IN-03", "name": "IN-03 - تقرير الغلق الإداري.pdf", "loc": "الفتح والغلق الإداري والمكاتبات / أدوات المفتشين", "url": "https://drive.google.com/file/d/1zrUGg8KqIjGEN83B-QxG9gaIkwwDuBLl/view"}, {"sec": "forms", "code": "FRM-INS-CLN", "ref": "IN-04", "name": "IN-04 - تقرير المرور عيادة خاصة.docx", "loc": "الفتح والغلق الإداري والمكاتبات / أدوات المفتشين", "url": "https://docs.google.com/document/d/1W3mLKtTcMXUbEX5PM9kBjE0npW7IfVy_/edit"}, {"sec": "forms", "code": "FRM-INS-CLN", "ref": "IN-04", "name": "IN-04 - تقرير المرور عيادة خاصة.pdf", "loc": "الفتح والغلق الإداري والمكاتبات / أدوات المفتشين", "url": "https://drive.google.com/file/d/1XJ1IESoJwGEVqtUuMNXu1osf6_FVPolA/view"}, {"sec": "forms", "code": "FRM-CLS-DEC", "ref": "IN-05", "name": "IN-05 - قرار الغلق.docx", "loc": "الفتح والغلق الإداري والمكاتبات / أدوات المفتشين", "url": "https://docs.google.com/document/d/1DeDdSgnpYMCf7cBtuxC03D34tG_-4xZH/edit"}, {"sec": "forms", "code": "FRM-CLS-DEC", "ref": "IN-05", "name": "IN-05 - قرار الغلق.pdf", "loc": "الفتح والغلق الإداري والمكاتبات / أدوات المفتشين", "url": "https://drive.google.com/file/d/1Ps9omtTrM7z8o9uSXkGJsSo4QUVtba6u/view"}, {"sec": "forms", "code": "FRM-CLS-MEM", "ref": "IN-06", "name": "IN-06 - مذكرة العرض لقرار الغلق.docx", "loc": "الفتح والغلق الإداري والمكاتبات / أدوات المفتشين", "url": "https://docs.google.com/document/d/1vd_CKewfOk9drhqly-99TKueqZGEIEvb/edit"}, {"sec": "forms", "code": "FRM-CLS-MEM", "ref": "IN-06", "name": "IN-06 - مذكرة العرض لقرار الغلق.pdf", "loc": "الفتح والغلق الإداري والمكاتبات / أدوات المفتشين", "url": "https://drive.google.com/file/d/1NSRA9rs6IP0fA-Tz254sbUNe1yoi4fQQ/view"}, {"sec": "forms", "code": "FRM-CLS-MEM-BLNK", "ref": "IN-07", "name": "IN-07 - فارغ مذكرة العرض لقرار الغلق (نسخة طباعة).pdf", "loc": "الفتح والغلق الإداري والمكاتبات / أدوات المفتشين", "url": "https://drive.google.com/file/d/14ijGYIXjvyMS-wj3kOnZpvEtKVNuyyBk/view"}, {"sec": "forms", "code": "FRM-COR-01", "ref": "CR-01", "name": "CR-01 - خطاب التأمينات الاجتماعية.docx", "loc": "الفتح والغلق الإداري والمكاتبات / مكاتبات الإدارة", "url": "https://docs.google.com/document/d/1kOK4Mp3RNitpyj-MCtNQuI-XC43-EVv4/edit"}, {"sec": "forms", "code": "FRM-COR-01", "ref": "CR-01", "name": "CR-01 - خطاب التأمينات الاجتماعية.pdf", "loc": "الفتح والغلق الإداري والمكاتبات / مكاتبات الإدارة", "url": "https://drive.google.com/file/d/1RUuSiJgPXf4G52OGtai_8aCR-24Bp3lp/view"}, {"sec": "forms", "code": "FRM-COR-02", "ref": "CR-02", "name": "CR-02 - خطاب الضرائب.docx", "loc": "الفتح والغلق الإداري والمكاتبات / مكاتبات الإدارة", "url": "https://docs.google.com/document/d/1ZGB7KmrJTdfRJb-aKez7pfDc5wP5GydP/edit"}, {"sec": "forms", "code": "FRM-COR-02", "ref": "CR-02", "name": "CR-02 - خطاب الضرائب.pdf", "loc": "الفتح والغلق الإداري والمكاتبات / مكاتبات الإدارة", "url": "https://drive.google.com/file/d/1qoW1BOoWpazb-x0oN_GS3rw3kM-WbY5P/view"}, {"sec": "forms", "code": "FRM-COR-03", "ref": "CR-03", "name": "CR-03 - خطاب النيابة.docx", "loc": "الفتح والغلق الإداري والمكاتبات / مكاتبات الإدارة", "url": "https://docs.google.com/document/d/1oZeUn40mtzNx87a_wnOfwK66K2CvrUUp/edit"}, {"sec": "forms", "code": "FRM-COR-03", "ref": "CR-03", "name": "CR-03 - خطاب النيابة.pdf", "loc": "الفتح والغلق الإداري والمكاتبات / مكاتبات الإدارة", "url": "https://drive.google.com/file/d/11KcV5HqbqF5tnkDi6s49EbGX4Q1dVmy9/view"}, {"sec": "forms", "code": "FRM-COR-04", "ref": "CR-04", "name": "CR-04 - خطاب هيئة الدواء المصرية.docx", "loc": "الفتح والغلق الإداري والمكاتبات / مكاتبات الإدارة", "url": "https://docs.google.com/document/d/1isVXn37xte2u3lznplBHlf_44orxlKFF/edit"}, {"sec": "forms", "code": "FRM-COR-04", "ref": "CR-04", "name": "CR-04 - خطاب هيئة الدواء المصرية.pdf", "loc": "الفتح والغلق الإداري والمكاتبات / مكاتبات الإدارة", "url": "https://drive.google.com/file/d/1IufFSNc2mZbXN0oQr1seNLrTNo2T-oOa/view"}, {"sec": "forms", "code": "FRM-COR-05", "ref": "CR-05", "name": "CR-05 - خدمة المواطنين - الرد على الشكاوى.docx", "loc": "الفتح والغلق الإداري والمكاتبات / مكاتبات الإدارة", "url": "https://docs.google.com/document/d/1RJK83QsKF2k-Q7R9aKZnrPrmdgBGKLnd/edit"}, {"sec": "forms", "code": "FRM-COR-06", "ref": "CR-06", "name": "CR-06 - مخاطبة الوزارة (نموذج فارغ).docx", "loc": "الفتح والغلق الإداري والمكاتبات / مكاتبات الإدارة", "url": "https://docs.google.com/document/d/1laJSZvSD1SvoDozm56QzMtBcFnXTpvI0/edit"}, {"sec": "gahar", "code": "GA-01", "ref": "GA-01", "name": "GA-01 - GAHAR accreditation guide 2026.pdf", "loc": "مراجع مشتركة بين المنشآت / أدلة الاعتماد المشتركة", "url": "https://drive.google.com/file/d/1ulAPPddY3B1AZoBfEqLvHbI2nvgqJHPa/view"}, {"sec": "gahar", "code": "GA-02", "ref": "GA-02", "name": "GA-02 - GAHAR primary healthcare standards 2021 (English).pdf", "loc": "مراجع مشتركة بين المنشآت / أدلة الاعتماد المشتركة", "url": "https://drive.google.com/file/d/1CltIv8Rn3NQylqw1_hcMUlfTmzo1oP6j/view"}, {"sec": "gahar", "code": "GA-03", "ref": "GA-03", "name": "GA-03 - GAHAR primary healthcare standards 2025 (Arabic).pdf", "loc": "مراجع مشتركة بين المنشآت / أدلة الاعتماد المشتركة", "url": "https://drive.google.com/file/d/1oXTuEqhey1J3ODvv4G8kiW5gETZ5Hkor/view"}, {"sec": "gahar", "code": "GA-04", "ref": "GA-04", "name": "GA-04 - GAHAR ambulatory healthcare accreditation standards 2026.pdf", "loc": "المراكز الطبية / الاعتماد والجودة - منفصل عن الترخيص", "url": "https://drive.google.com/file/d/1WPPeMGi6eI93vc7rSDD8z9s26XsFsesz/view"}, {"sec": "gahar", "code": "GA-05", "ref": "GA-05", "name": "GA-05 - GAHAR hospitals accreditation standards 2025 (Arabic).pdf", "loc": "المستشفيات / الاعتماد والجودة - منفصل عن الترخيص", "url": "https://drive.google.com/file/d/1TCTLEV2d8EezSqXlMYtOg44biwD3kpb-/view"}, {"sec": "gahar", "code": "GA-06", "ref": "GA-06", "name": "GA-06 - GAHAR hospitals accreditation standards 2025 v2 (English).pdf", "loc": "المستشفيات / الاعتماد والجودة - منفصل عن الترخيص", "url": "https://drive.google.com/file/d/1NuRfav7xyEpAeQ5qSxjgQSzSaG8AMF3I/view"}, {"sec": "gahar", "code": "GA-07", "ref": "GA-07", "name": "GA-07 - GAHAR hospitals table of amendments v2.pdf", "loc": "المستشفيات / الاعتماد والجودة - منفصل عن الترخيص", "url": "https://drive.google.com/file/d/1fHwRkeyUhjSjb_PoBeuZCDCVD7aHrrV6/view"}, {"sec": "gahar", "code": "GA-08", "ref": "GA-08", "name": "GA-08 - GAHAR convalescent long-term care and wellness standards.pdf", "loc": "أنشطة ومنشآت أخرى / الاعتماد والجودة - منفصل عن الترخيص", "url": "https://drive.google.com/file/d/12eCWzLHIuKT-X5CfNZ1cEC10Gkt-tbQN/view"}, {"sec": "gahar", "code": "GA-09", "ref": "GA-09", "name": "GA-09 - GAHAR diagnostic and therapeutic radiology accreditation standards 2026.pdf", "loc": "مراكز الأشعة - الاعتماد والجودة", "url": "https://drive.google.com/file/d/1eFAkxGC6pW75JTbo-EjhAlMPXNww1NQ8/view"}, {"sec": "gahar", "code": "GA-10", "ref": "GA-10", "name": "GA-10 - GAHAR physical therapy standards 2025.pdf", "loc": "مراكز العلاج الطبيعي / الاعتماد والجودة - منفصل عن الترخيص", "url": "https://drive.google.com/file/d/13m4vsGJgp-dbd0V1AYuXoLU9rH5q75PV/view"}, {"sec": "gahar", "code": "GA-11", "ref": "GA-11", "name": "GA-11 - GAHAR mental healthcare accreditation standards 2022 (Arabic).pdf", "loc": "المستشفيات / الاعتماد والجودة - منفصل عن الترخيص", "url": "https://drive.google.com/file/d/14ux1xHWTkYABG8N3qUqLAiqPoWSh5rXs/view"}, {"sec": "gahar", "code": "GA-12", "ref": "GA-12", "name": "GA-12 - GAHAR clinical laboratory accreditation standards 2025.pdf", "loc": "معامل التحاليل - الاعتماد والجودة", "url": "https://drive.google.com/file/d/1dmIkhlC1feCPfKTY3Hks8nESOfAvVtMk/view"}, {"sec": "gahar", "code": "GA-13", "ref": "GA-13", "name": "GA-13 - GAHAR clinical laboratories table of amendments (effective Sep 2025).pdf", "loc": "معامل التحاليل - الاعتماد والجودة", "url": "https://drive.google.com/file/d/167QYEy1roOxWibfieZVo255TSIdF2CcL/view"}, {"sec": "requirements", "code": "BLB-01-04", "ref": "BLB-01-04", "name": "BLB-01-04 - المستندات المطلوبة لترخيص بنك دم فرعي.pdf", "loc": "بنوك الدم", "url": "https://drive.google.com/file/d/1k7JSSGHzDACNwRCv44tpk_BO6Hdd-P2l/view"}, {"sec": "requirements", "code": "BLB-01-05", "ref": "BLB-01-05", "name": "BLB-01-05 - المستندات المطلوبة لترخيص بنك دم تخزيني.pdf", "loc": "بنوك الدم", "url": "https://drive.google.com/file/d/101wscOXrJ-VJv5zZdwoLXdr3JKzd0jUt/view"}, {"sec": "requirements", "code": "CEN-01-02", "ref": "CEN-01-02", "name": "CEN-01-02 - دليل الترخيص بتشغيل المراكز الطبية التشخيصية والعلاجية.pdf", "loc": "المراكز الطبية", "url": "https://drive.google.com/file/d/1Zimn4KSm1tsYnaw--Cp06TdufWdZy8ze/view"}, {"sec": "requirements", "code": "CEN-01-03", "ref": "CEN-01-03", "name": "CEN-01-03 - دليل الترخيص بإقامة مراكز أمراض الكلى.pdf", "loc": "المراكز الطبية", "url": "https://drive.google.com/file/d/1ItujK1mJOG9jkT_wmv-1a3T4lJPyCVKp/view"}, {"sec": "requirements", "code": "CEN-01-04", "ref": "CEN-01-04", "name": "CEN-01-04 - المستندات المطلوبة لترخيص مركز غسيل كلوى خاص.pdf", "loc": "المراكز الطبية", "url": "https://drive.google.com/file/d/18lQPCcoBz_tMQWFW3NqxyikiVUJ7L8zS/view"}, {"sec": "requirements", "code": "CEN-01-05", "ref": "CEN-01-05", "name": "CEN-01-05 - المستندات المطلوبة لترخيص مركز غسيل كلوى حكومي.pdf", "loc": "المراكز الطبية", "url": "https://drive.google.com/file/d/15geTPmAPIEqpqeollR6tygXE8U2LU94H/view"}, {"sec": "requirements", "code": "D048", "ref": "D048", "name": "دليل الإرشادات الأساسية بقسم العمليات [D048].pdf", "loc": "مراجع مشتركة", "url": "https://drive.google.com/file/d/11IDm-nsUeqdJrSJbzokN4CJJ3TOuZip4/view"}, {"sec": "forms", "code": "FRM-D049", "ref": "D049", "name": "اشتراطات وحدة المناظير [D049].pdf", "loc": "أنشطة ومنشآت أخرى", "url": "https://drive.google.com/file/d/1LGJh_MBSeu0_v14i4ubQKugWWdadwVxf/view"}, {"sec": "requirements", "code": "D050", "ref": "D050", "name": "دليل الترخيص بإقامة مراكز التلقيح الصناعي وأطفال الأنابيب [D050].pdf", "loc": "أنشطة ومنشآت أخرى", "url": "https://drive.google.com/file/d/1f-A7S9yZgcB1uh7NA_q0x1m3B0815Fxa/view"}, {"sec": "requirements", "code": "D051", "ref": "D051", "name": "الشروط المطلوبة لمركز حقن مجهري مع الإقرار [D051].pdf", "loc": "أنشطة ومنشآت أخرى", "url": "https://drive.google.com/file/d/1PilNvEqFyA-mvmwg8r1cM9EcDLOtmUdI/view"}, {"sec": "requirements", "code": "D052", "ref": "D052", "name": "المستندات المطلوبة لاستقدام الخبراء الأجانب [D052].jpeg", "loc": "أنشطة ومنشآت أخرى", "url": "https://drive.google.com/file/d/1FPJzQs0GqONM7IIZBgHDyqxG6jle4KFN/view"}, {"sec": "requirements", "code": "D053", "ref": "D053", "name": "دليل الترخيص بإقامة معمل أسنان [D053].pdf", "loc": "أنشطة ومنشآت أخرى", "url": "https://drive.google.com/file/d/1oJDYEyCnC3bo7ZuR1lnv0ZM2JX0ba4Jb/view"}, {"sec": "laws", "code": "D054", "ref": "D054", "name": "قانون رقم 51 لسنة 1981 بتنظيم المنشآت الطبية [D054].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1EBpvcDgvI1VRc_jMp7EbCs0bx6I_DHIx/view"}, {"sec": "laws", "code": "D055", "ref": "D055", "name": "قانون رقم 153 لسنة 2004 بتعديل قانون 51 لسنة 1981 [D055].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1EkKS7V8670fiA_9oAzxGzlsO-qgfnIlq/view"}, {"sec": "laws", "code": "D056", "ref": "D056", "name": "قانون رقم 415 لسنة 1954 بشأن مزاولة مهنة الطب [D056].docx", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/13UZhdUb1t_ND_wj6IfFVoHgqmGhUFL9U/view"}, {"sec": "laws", "code": "D057", "ref": "D057", "name": "قانون رقم 490 لسنة 1955 بتنظيم إدارة المؤسسات العلاجية [D057].docx", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1TXLGuHUHJuRtQXdqk9UiDVBta_Qk634x/view"}, {"sec": "laws", "code": "D058", "ref": "D058", "name": "قانون رقم 2 لسنة 2018 [D058].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1nKUfUrJImxyrSc40VNhmHzg25X6o7A5Z/view"}, {"sec": "laws", "code": "D059", "ref": "D059", "name": "قوانين التراخيص [D059].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1KQFm5XjheL4CLIYPKYL39eOZDR-EJ_Vd/view"}, {"sec": "laws", "code": "D060", "ref": "D060", "name": "قرار 133 لسنة 2014 بتجديد تراخيص الأشعة [D060].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1m0tlG6S3aD8uXVcFzE9OotZ2T93YzsRV/view"}, {"sec": "laws", "code": "D061", "ref": "D061", "name": "قرار 192 لسنة 1978 بشأن العدسات اللاصقة [D061].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1x_eaiJBJYZSgNkd1qOQyeawSMd38kzeV/view"}, {"sec": "laws", "code": "D062", "ref": "D062", "name": "قرار رئيس الوزراء 4248 - القواعد الحاكمة لترخيص محلات النظارات [D062].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/144EnRblFwDo3ubDWs9NaJ2QBZ-BKyOs7/view"}, {"sec": "laws", "code": "D063", "ref": "D063", "name": "قرار مجلس الوزراء رقم 2273 لسنة 2020 [D063].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1jxTg7rlN5Lhd_AEmR2Knzap1sk8Pjwko/view"}, {"sec": "laws", "code": "D064", "ref": "D064", "name": "قرار وزير الصحة 271 لسنة 2007 بمنع ختان الإناث [D064].docx", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1nM8TjRYoH2ItTh0mRn1-MqIxTztNPwFY/view"}, {"sec": "laws", "code": "D065", "ref": "D065", "name": "قرار وزير الصحة 441 لسنة 1977 - نظارات [D065].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1UKlbeLGicxrQRMS06B32URAz_bv4QNXu/view"}, {"sec": "laws", "code": "D066", "ref": "D066", "name": "قرار وزير الصحة 551 لسنة 1960 - نظارات [D066].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1ebxQop2frHHUC6QRmq0vT6T_wpugkMhj/view"}, {"sec": "laws", "code": "D067", "ref": "D067", "name": "كتاب دوري 19 لسنة 2015 - عدم بيع النظارات بعيادات العيون [D067].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1s5tmSTqoc24FHTb0LpSt4s9CT7l0PGS5/view"}, {"sec": "laws", "code": "D068", "ref": "D068", "name": "كتاب دوري 2 لسنة 2016 - عدم بيع النظارات بعيادات العيون [D068].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1vgqqHqDiaVM6zSAvQ5GvEiB7QPcJdhSx/view"}, {"sec": "laws", "code": "D069", "ref": "D069", "name": "خطاب الإدارة المركزية بشأن ممارسة الحجامة 2004 [D069].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1L6HOCjjiET2uR2Lddw0u1h51ZJT3g0dD/view"}, {"sec": "laws", "code": "D070", "ref": "D070", "name": "خطاب قطاع الطب الوقائي بشأن خدمات التطعيم بالمنشآت الخاصة 2026 [D070].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1zbT1B6MI4dWnkYIc2RIhsZ0iXc99zvKI/view"}, {"sec": "laws", "code": "D071", "ref": "D071", "name": "خطاب الإلزام بوجود عقد تداول النفايات الخطرة 2025 [D071].jpeg", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1LDvdaRjNEcdZt8OtxmrS6UVk-8YJW9bT/view"}, {"sec": "requirements", "code": "D072", "ref": "D072", "name": "عرض حزمة الخدمات الأساسية بمنشآت الرعاية الأولية - level of care [D072].pdf", "loc": "مراجع مشتركة", "url": "https://drive.google.com/file/d/1I7A2WYFufFqUuUIRKTnG2p7xfzMT2L9D/view"}, {"sec": "laws", "code": "D073", "ref": "D073", "name": "تعميم الالتزام الإكلينيكي بمراكز ومستشفيات النساء - الولادة الطبيعية [D073].pdf", "loc": "تنمية الأسرة", "url": "https://drive.google.com/file/d/1WT4LRcuLXLMm-hmZ_myXOOAryjvxX7Ad/view"}, {"sec": "requirements", "code": "D074", "ref": "D074", "name": "تصنيف روبسون Robson لمعدلات الولادة القيصرية - مادة تدريبية [D074].pdf", "loc": "تنمية الأسرة", "url": "https://drive.google.com/file/d/1wc7auCkAV3clI0fQwsPapQbuBZg1Vour/view"}, {"sec": "laws", "code": "D075", "ref": "D075", "name": "اللائحة التنفيذية لقانون التأمين الصحي الشامل - قرار رئيس الوزراء 909 لسنة 2018 (جريدة رسمية) [D075].pdf", "loc": "لوائح وقوانين وقرارات", "url": "https://drive.google.com/file/d/1mB69E5NJItF-HEm0EsoKT48yRj9g868s/view"}, {"sec": "requirements", "code": "HOS-01-03", "ref": "HOS-01-03", "name": "HOS-01-03 - دليل الترخيص بإقامة المستشفيات المتخصصة ودور النقاهة.pdf", "loc": "المستشفيات", "url": "https://drive.google.com/file/d/1FqSkUkzsnJbKfS_a_JzzN8CbU_GV3JGD/view"}, {"sec": "forms", "code": "FRM-HOS-01-04", "ref": "HOS-01-04", "name": "HOS-01-04 - التكييفات والتهوية بغرف العمليات - كود ASHRAE.pdf", "loc": "المستشفيات", "url": "https://drive.google.com/file/d/1I0P29E-WawVutC3zIsZzqsSQO9RuW-ze/view"}, {"sec": "forms", "code": "FRM-INS-PRC", "ref": "IN-08", "name": "IN-08 - مرور عيادة خاصة.pdf", "loc": "أدوات المفتشين", "url": "https://drive.google.com/file/d/1QsjVwxCo-9BonrIKacjRH3TxByKMVETf/view"}, {"sec": "forms", "code": "FRM-INS-SPC", "ref": "IN-09", "name": "IN-09 - مرور عيادات تخصصية.pdf", "loc": "أدوات المفتشين", "url": "https://drive.google.com/file/d/1cPJV2sIuxuxJq-VwqbiBMPhHKKBGreP6/view"}, {"sec": "forms", "code": "FRM-INS-HOS", "ref": "IN-10", "name": "IN-10 - تقرير مرور مستشفى (نموذج فارغ).pdf", "loc": "أدوات المفتشين", "url": "https://drive.google.com/file/d/1UWHGJGi-qHdas2HkXBH14p60yiF_oBIQ/view"}, {"sec": "forms", "code": "FRM-CHK-HOS", "ref": "IN-11", "name": "IN-11 - معايير المرور على المستشفيات الخاصة.pdf", "loc": "أدوات المفتشين", "url": "https://drive.google.com/file/d/1K2SI1iZ5xL0gJ1AaOJujVbhc3mSr7eoG/view"}, {"sec": "forms", "code": "FRM-INS-OBG", "ref": "IN-12", "name": "IN-12 - استمارة مرور قسم النساء والولادة (مبادرة الألف يوم).docx", "loc": "أدوات المفتشين", "url": "https://drive.google.com/file/d/1eXVlf9IHjvP8Ig1FySFGeZalrUwE4or0/view"}, {"sec": "forms", "code": "FRM-IPC-NICU", "ref": "IN-13", "name": "IN-13 - نموذج تقييم مكافحة العدوى بالرعاية المركزة لحديثي الولادة (وزارة الصحة).pdf", "loc": "أدوات المفتشين", "url": "https://drive.google.com/file/d/1Rj0FOg7IwDC2uhZu-WGfR3W3yWlm0YR4/view"}, {"sec": "forms", "code": "FRM-EXP-MDC", "ref": "IN-14", "name": "IN-14 - محضر معاينة مركز طبي.pdf", "loc": "أدوات المفتشين", "url": "https://drive.google.com/file/d/1oKbTZfb5utd_klsHiacGwq-Dgj4-YxXq/view"}, {"sec": "forms", "code": "FRM-EXP-RAD", "ref": "IN-15", "name": "IN-15 - محضر معاينة مركز أشعة.pdf", "loc": "أدوات المفتشين", "url": "https://drive.google.com/file/d/1HzPxgJUY_eJ1myfvDaVrnYWhpIVWUdZB/view"}, {"sec": "forms", "code": "FRM-EXP-PHY", "ref": "IN-16", "name": "IN-16 - محضر معاينة مركز علاج طبيعي.pdf", "loc": "أدوات المفتشين", "url": "https://drive.google.com/file/d/1cGmIdf7hpy5nXOT1mtNfdLKK3oArQhrZ/view"}, {"sec": "forms", "code": "FRM-INS-LAB", "ref": "IN-17", "name": "IN-17 - محضر مرور معامل طبية.pdf", "loc": "أدوات المفتشين", "url": "https://drive.google.com/file/d/1WMKKTRCTHS3V1W_egc1yr8BoCXlQ50r6/view"}, {"sec": "forms", "code": "FRM-EXP-OPT", "ref": "IN-18", "name": "IN-18 - محضر معاينة محل نظارات.pdf", "loc": "أدوات المفتشين", "url": "https://drive.google.com/file/d/1dzyUGQA7jmDN_onfCHqewrF0BhI0OaE4/view"}, {"sec": "forms", "code": "FRM-CHK-BLD", "ref": "IN-19", "name": "IN-19 - قائمة فحص بنك دم (checklist).pdf", "loc": "أدوات المفتشين", "url": "https://drive.google.com/file/d/1WOEr3X3xpkBPS2r2J7E-nlvCppO3uUID/view"}, {"sec": "forms", "code": "FRM-EXP-LZR", "ref": "IN-20", "name": "IN-20 - نموذج معاينة وحدة ليزر.pdf", "loc": "أدوات المفتشين", "url": "https://drive.google.com/file/d/17_EQDGUtpuJJCS3jzNXbnnkEreD0OjYk/view"}, {"sec": "laws", "code": "IN-21", "ref": "IN-21", "name": "IN-21 - خطاب نقابة التمريض بالإسكندرية بشأن معاهد غير معتمدة (للنشر على مفتشي العلاج الحر).pdf", "loc": "أدوات المفتشين", "url": "https://drive.google.com/file/d/1j1_5LFYMLr5vnqDY6oz7bI821peSWipt/view"}, {"sec": "requirements", "code": "LAB-01-01", "ref": "LAB-01-01", "name": "LAB-01-01 - الاشتراطات العامة لمعامل التحاليل الطبية (وزارة الصحة).pdf", "loc": "معامل التحاليل", "url": "https://drive.google.com/file/d/1kB3Vqk0ZZ5u8PVhQfEbuEIi27yFcNKEa/view"}, {"sec": "requirements", "code": "LAS-01-02", "ref": "LAS-01-02", "name": "LAS-01-02 - الاشتراطات والمعايير لوحدات الليزر (وزارة الصحة).pdf", "loc": "مراكز العلاج بالليزر", "url": "https://drive.google.com/file/d/17GHGDxRWTrCaEJbQJScqxPP3eu2BsC4O/view"}, {"sec": "requirements", "code": "PHY-01-02", "ref": "PHY-01-02", "name": "PHY-01-02 - دليل الترخيص بإقامة مركز علاج طبيعي.pdf", "loc": "مراكز العلاج الطبيعي", "url": "https://drive.google.com/file/d/1MG4dI9fBvWsb8osL1FGLy5q_7y5Q9Gd4/view"}];
+    let activeLibSec = 'ALL';
+
+    function renderLibrary() {
+      const grid = document.getElementById('library-grid');
+      const badge = document.getElementById('lib-count-badge');
+      if (!grid) return;
+      const q = (document.getElementById('lib-search-input')?.value || '').trim().toLowerCase();
+      const filtered = LIBRARY_ITEMS.filter(it => {
+        if (activeLibSec !== 'ALL' && it.sec !== activeLibSec) return false;
+        if (q && !(it.name + ' ' + it.code + ' ' + it.loc + ' ' + it.ref).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (badge) badge.textContent = `${filtered.length} مستند`;
+      const secBadge = {
+        laws: ['قوانين وقرارات', 'bg-amber-100 text-amber-800'],
+        requirements: ['اشتراطات وأوراق', 'bg-emerald-100 text-emerald-800'],
+        forms: ['نموذج مكوّد', 'bg-indigo-100 text-indigo-800'],
+        gahar: ['اعتماد GAHAR', 'bg-purple-100 text-purple-800'],
+      };
+      grid.innerHTML = filtered.map(it => {
+        const [lbl, cls] = secBadge[it.sec] || ['مرجع', 'bg-slate-100 text-slate-700'];
+        return `<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${cls}">${lbl}</span>
+              <span class="font-mono text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded" dir="ltr">${escapeHtml(it.code)}</span>
+            </div>
+            <div class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">${escapeHtml(it.name)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(it.loc)}</div>
+            ${it.sec === 'forms' ? `<div class="text-[10px] font-mono text-indigo-700 bg-indigo-50 px-2 py-1 rounded" dir="ltr">صيغة التوليد: ${escapeHtml(it.code)}-2026-0001_&lt;FAC_CODE&gt;</div>` : ''}
+          </div>
+          <a href="${escapeHtml(it.url)}" target="_blank" rel="noopener" class="w-full text-center py-2 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800">📄 معاينة / تحميل المستند</a>
+        </div>`;
+      }).join('') || `<div class="col-span-full bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">لا توجد مستندات مطابقة للبحث.</div>`;
+    }
+
+    document.addEventListener('click', (ev) => {
+      const lb = ev.target.closest('.lib-sec-btn');
+      if (lb) {
+        activeLibSec = lb.dataset.libSec || 'ALL';
+        document.querySelectorAll('.lib-sec-btn').forEach(b => {
+          b.className = b === lb ? 'lib-sec-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 text-white' : 'lib-sec-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700';
+        });
+        renderLibrary();
+      }
+    });
+
+    // Global Shield against browser Saved Passwords on non-login inputs
+    function enforceNoAutofillEverywhere(root = document) {
+      const allowIds = new Set(['login-email', 'login-pass', 'cp-pass1', 'cp-pass2']);
+      root.querySelectorAll('input, textarea').forEach(el => {
+        if (allowIds.has(el.id)) return;
+        if (['checkbox','radio','file','date','number','hidden','submit','button'].includes(el.type)) return;
+        el.setAttribute('autocomplete', 'off');
+        el.setAttribute('data-lpignore', 'true');
+        el.setAttribute('data-1p-ignore', 'true');
+        el.setAttribute('data-bwignore', 'true');
+        el.setAttribute('data-form-type', 'other');
+        if (el.type === 'search' || (el.id && (el.id.includes('search') || el.id.includes('filter')))) {
+          if (!el.dataset.roShield) {
+            el.dataset.roShield = '1';
+            if (!el.value) el.setAttribute('readonly', 'readonly');
+            el.addEventListener('focus', () => el.removeAttribute('readonly'));
+            el.addEventListener('pointerdown', () => el.removeAttribute('readonly'));
+          }
+        }
+      });
+    }
+    enforceNoAutofillEverywhere(document);
+    new MutationObserver((muts) => {
+      muts.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) enforceNoAutofillEverywhere(n); }));
+    }).observe(document.body, { childList: true, subtree: true });
+
+    // Clear search immediately on native 'search' clear button (X)
+    document.getElementById('quick-search-input')?.addEventListener('search', () => renderQuickSearch());
+
+    // Smart Facility Lookup by Type + License Number
+    async function smartLookupFacilityByLic(typeCode, licNo, targetNameId, targetCodeId, targetFacId) {
+      const lic = (licNo || '').trim();
+      const nameEl = document.getElementById(targetNameId);
+      const codeEl = document.getElementById(targetCodeId);
+      const idEl = document.getElementById(targetFacId);
+      if (!lic) return;
+      let match = (state.facilities || []).find(f =>
+        String(f.license_number || '').trim() === lic && (!typeCode || f.facility_type_code === typeCode)
+      );
+      if (!match && state.liveMode && state.supabaseClient) {
+        let q = state.supabaseClient.from('facilities').select('id,name,permanent_code,temp_code,facility_type_code,license_number').eq('license_number', lic).limit(5);
+        if (typeCode) q = q.eq('facility_type_code', typeCode);
+        const { data } = await q;
+        if (data && data.length) match = data[0];
+      }
+      if (match) {
+        if (nameEl) nameEl.value = match.name || '';
+        if (codeEl) codeEl.value = match.permanent_code || match.temp_code || '';
+        if (idEl) idEl.value = match.id || '';
+        showToast(`تم جلب: ${match.name}`);
+      } else {
+        if (codeEl) codeEl.value = '';
+        if (idEl) idEl.value = '';
+      }
+    }
+
+    function nextSuggestedDecisionNo(kind, year) {
+      const yr = Number(year) || new Date().getFullYear();
+      let maxN = 0;
+      if (kind === 'revocation') {
+        (state.licenseRevocations || []).forEach(r => {
+          if (Number(r.decision_year) === yr) maxN = Math.max(maxN, Number(r.decision_number) || 0);
+        });
+      } else {
+        (state.closureDecisions || []).forEach(c => {
+          if (Number(c.decision_year) === yr && (!kind || c.decision_type === kind)) {
+            maxN = Math.max(maxN, Number(c.decision_number) || 0);
+          }
+        });
+      }
+      return maxN + 1;
+    }
+
+    // NGO Social Solidarity Export
+    function exportNgoSocialReportExcel() {
+      const ngos = (state.facilities || []).filter(f => f.is_social_ngo || (f.notes || '').includes('تضامن') || (f.notes || '').includes('جمعية'));
+      if (!ngos.length) {
+        showToast('لا توجد منشآت مصنفة كجمعيات تضامن بعد — يمكنك تصنيفها من تعديل المنشأة', 'error');
+        return;
+      }
+      const rows = ngos.map(f => ({
+        'الكود الموحد': f.permanent_code || f.temp_code || '',
+        'اسم المنشأة': f.name || '',
+        'النوع': getTypeName(f.facility_type_code),
+        'اسم الجمعية المشهرة': f.ngo_name || '',
+        'رقم الإشهار': f.ngo_reg_no || '',
+        'موقف اللائحة من الخدمات الطبية': f.ngo_bylaw_medical || 'قيد المراجعة',
+        'موقف الترخيص': f.status || '',
+        'رقم الرخصة': f.license_number || '',
+        'تاريخ إلغاء الترخيص': f.cancel_date || '',
+        'العنوان': f.address || '',
+        'المنطقة': f.district || ''
+      }));
+      exportJsonToXlsx(rows, 'تقرير_جمعيات_التضامن_الاجتماعي.xlsx', 'جمعيات التضامن');
+    }
+
+    // Add psdigit.mohp.gov.eg button to external agent results if missing
+    const origRunExt = typeof runExternalAgentSearch === 'function' ? runExternalAgentSearch : null;
+    if (origRunExt) {
+      runExternalAgentSearch = async function(customQ) {
+        await origRunExt(customQ);
+        const box = document.getElementById('external-agent-box');
+        if (box && !box.innerHTML.includes('psdigit.mohp.gov.eg')) {
+          box.insertAdjacentHTML('beforeend', `<div class="pt-2 border-t border-indigo-200 flex flex-wrap gap-2"><a href="https://psdigit.mohp.gov.eg/search-list" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-bold hover:bg-teal-800">🏛️ الاستعلام الرسمي بمنظومة وزارة الصحة (psdigit.mohp.gov.eg)</a></div>`);
+        }
+      };
+    }
+
+    // Inspection Suggestions Queue (Dr. Aya & Deputies)
+    function getInspectionSuggestions() {
+      const inspectedIds = new Set((state.inspections || []).map(i => i.facility_id));
+      const plannedNames = new Set((state.plans || []).map(p => (p.facility_name || '').trim()));
+      const list = [];
+      (state.facilities || []).forEach(f => {
+        if (inspectedIds.has(f.id) || plannedNames.has((f.name || '').trim())) return;
+        let reason = '';
+        if (f.status === 'غير مرخص') reason = 'منشأة غير مرخصة';
+        else if (f.status === 'قيد البحث') reason = 'قيد البحث الميداني';
+        else if (f.is_social_ngo && f.ngo_bylaw_medical === 'غير مسموح باللائحة') reason = 'جمعية تضامن: غير مسموح باللائحة';
+        if (reason) list.push({ id: f.id, name: f.name, code: f.permanent_code || f.temp_code || '—', type: getTypeName(f.facility_type_code), district: f.district || '—', address: f.address || '—', reason });
+      });
+      const cntEl = document.getElementById('ins-suggestions-count');
+      if (cntEl) cntEl.textContent = list.length;
+      return list;
+    }
+
+    async function addSuggestionToPlan(facName, reason) {
+      const today = new Date().toISOString().slice(0, 10);
+      if (state.liveMode && state.supabaseClient) {
+        const { error } = await state.supabaseClient.from('inspection_plans').insert({
+          plan_date: today,
+          facility_name: facName,
+          plan_type: 'مخطط',
+          unplanned_category: reason,
+          inspectors: 'توزيع د. آية',
+          status: 'مجدول'
+        });
+        if (error) { showToast(error.message, 'error'); return; }
+        await loadLiveDatabase();
+      } else {
+        state.plans.unshift({ id: 'P'+Date.now(), plan_date: today, facility_name: facName, plan_type: 'مخطط', unplanned_category: reason, inspectors: 'توزيع د. آية', status: 'مجدول' });
+      }
+      showToast(`تمت إضافة "${facName}" إلى خطة المرور`);
+      renderInspections();
     }
 
   </script>
