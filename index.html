@@ -9,6 +9,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
     body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; }
@@ -32,7 +34,7 @@
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">ع</div>
         <div>
-          <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">إدارة العلاج الحر — النظام الموحد</h1>
+          <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight flex items-center gap-2">إدارة العلاج الحر — النظام الموحد <span class="px-2 py-0.5 rounded-full bg-teal-700 text-white text-[10px] font-extrabold">v2.6</span></h1>
           <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
             <span id="conn-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">وضع تجريبي (بيانات محلية)</span>
             <span id="role-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 font-semibold">مدير الإدارة</span>
@@ -78,6 +80,7 @@
       <button type="button" data-tab="search" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-active">الاستعلام الإداري</button>
       <button type="button" data-tab="facilities" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">سجل المنشآت</button>
       <button type="button" data-tab="inspections" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">المرور والخطط</button>
+      <button type="button" data-tab="complaints" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">الشكاوى</button>
       <button type="button" data-tab="decisions" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">التأشيرات والقرارات</button>
       <button type="button" data-tab="correspondence" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">الصادر والوارد</button>
       <button type="button" data-tab="licensing" class="nav-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition tab-idle">المعاينات والترخيص</button>
@@ -105,7 +108,7 @@
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
         <h2 id="search-panel-title" class="text-base sm:text-lg font-extrabold text-slate-900 mb-1">الاستعلام الذكي عن المنشآت وطلبات الترخيص</h2>
         <p id="search-panel-desc" class="text-xs sm:text-sm text-slate-500 mb-4">ابحثي بالاسم، العنوان، رقم الرخصة، الكود الموحد، أو اسم المدير الفني (أو بالبحث الصوتي).</p>
-        <form class="flex flex-col sm:flex-row gap-2" autocomplete="off" role="search" onsubmit="return false;">
+        <div class="flex flex-col sm:flex-row gap-2" role="search">
           <input id="quick-search-input" name="facility_public_lookup_q" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-autocomplete="none" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" readonly onfocus="this.removeAttribute('readonly');" onpointerdown="this.removeAttribute('readonly');" placeholder="مثال: ريكافري، 22 طريق الحرية، د. هدى، HOS-000001..." class="flex-1 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" />
           <button id="btn-voice-search" type="button" title="بحث صوتي ذكي بالعربي (اضغطي وتكلمي براحتك)" class="hidden px-4 py-2.5 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-sm font-bold hover:bg-teal-100 whitespace-nowrap">
             🎤 بحث صوتي
@@ -117,7 +120,7 @@
             ⚙️
           </button>
           <button id="btn-clear-search" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200">مسح</button>
-        </form>
+        </div>
         <div id="search-count-hint" class="text-xs text-slate-400 mt-2"></div>
         <div id="external-agent-box" class="hidden mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-sm space-y-2"></div>
       </div>
@@ -143,10 +146,10 @@
           <select id="filter-specialty" class="border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white font-semibold max-w-[180px]">
             <option value="ALL">كل التخصصات</option>
           </select>
-          <form class="flex items-center gap-1" autocomplete="off" role="search" onsubmit="return false;">
+          <div class="flex items-center gap-1" role="search">
             <input id="fac-search-input" name="fac_filter_lookup_q" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-autocomplete="none" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" readonly onfocus="this.removeAttribute('readonly');" onpointerdown="this.removeAttribute('readonly');" placeholder="بحث بالاسم/العنوان/الترخيص..." class="border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white w-48" />
             <button id="btn-fac-search" type="button" class="px-3 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800">بحث</button>
-          </form>
+          </div>
           <select id="filter-contract" class="border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white font-semibold">
             <option value="ALL">كل العقود</option>
             <option value="تمليك">تمليك</option>
@@ -161,7 +164,7 @@
           </label>
           <span id="fac-top-count" class="px-3 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 text-xs sm:text-sm font-extrabold">إجمالي المطابق: 0</span>
         </div>
-        <button type="button" onclick="exportFacilitiesExcel()" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold hover:bg-emerald-100">📥 تصدير سجل المنشآت</button>
+        <button type="button" onclick="openDateExportModal('facilities')" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold hover:bg-emerald-100">📥 تصدير سجل المنشآت</button>
           <button type="button" onclick="exportNgoSocialReportExcel()" class="px-3 py-2 rounded-xl bg-purple-50 text-purple-800 border border-purple-200 text-xs sm:text-sm font-bold hover:bg-purple-100">📥 تقرير جمعيات التضامن</button>
           <button id="btn-new-facility" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800 transition">
           + تسجيل منشأة جديدة
@@ -201,26 +204,34 @@
       </div>
     </section>
 
-    <!-- TAB 3: Inspections, Plans & Complaints -->
+    <!-- TAB 3: Inspections & Plans -->
     <section id="tab-inspections" class="tab-panel hidden space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" data-ins-view="reports" class="ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 text-white">سجل المرور والقرارات</button>
-          <button type="button" data-ins-view="plans" class="ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">خطة المرور (مخطط / غير مخطط)</button>
-          <button type="button" data-ins-view="complaints" class="ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">الشكاوى</button>
+          <button type="button" data-ins-view="reports" class="ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 text-white">سجل المرور (تقارير + صور)</button>
+          <button type="button" data-ins-view="plans" class="ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">خطط المرور</button>
           <button type="button" data-ins-view="suggestions" class="ins-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200">🎯 مقترحات المرور (<span id="ins-suggestions-count">0</span>)</button>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" onclick="exportInspectionsExcel()" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold hover:bg-emerald-100">📥 تصدير سجل المرور</button>
-          <button id="btn-print-inspections" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-50">طباعة / PDF</button>
-          <button id="btn-new-plan" type="button" class="hidden px-4 py-2 rounded-xl bg-indigo-700 text-white text-xs sm:text-sm font-bold hover:bg-indigo-800">+ إضافة للخطة</button>
-          <button id="btn-gen-plan" type="button" class="hidden px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs sm:text-sm font-bold hover:bg-emerald-800">⚡ توليد خطة أسبوعية</button>
-          <button id="btn-new-complaint" type="button" class="hidden px-4 py-2 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-bold hover:bg-amber-700">+ تسجيل شكوى</button>
-          <button id="btn-new-inspection" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800">+ تسجيل مرور جديد</button>
+        <div id="ins-toolbar-actions" class="flex flex-wrap gap-2">
+          <!-- Dynamically updated per insView so each subtab only shows its own actions -->
         </div>
       </div>
-
       <div id="inspections-list" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 3A: Complaints (الشكاوى المستقلة) -->
+    <section id="tab-complaints" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">سجل الشكاوى والردود (الواردة من المديرية والتأشيرات)</h2>
+          <p class="text-xs text-slate-500">تصل الشكاوى هنا تلقائياً من الوارد والتأشيرات. حددي الشكاوى لرفع رد فردي أو رد مجمّع (PDF / Excel) يُرسل تلقائياً للصادر.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="openBulkComplaintReplyModal()" class="px-3.5 py-2 rounded-xl bg-indigo-700 text-white text-xs sm:text-sm font-bold hover:bg-indigo-800">📤 رفع رد مجمّع / فردي على المحدد</button>
+          <button type="button" onclick="openDateExportModal('complaints')" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold hover:bg-emerald-100">📥 تصدير سجل الشكاوى</button>
+        </div>
+      </div>
+      <div id="complaints-list" class="space-y-3"></div>
     </section>
 
     <!-- TAB 3B: Endorsements & Decisions (التأشيرات والقرارات) -->
@@ -231,17 +242,15 @@
           <button type="button" data-dec-view="closures" class="dec-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">سجل قرارات الغلق</button>
           <button type="button" data-dec-view="reopenings" class="dec-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">سجل قرارات الفتح</button>
           <button type="button" data-dec-view="revocations" class="dec-view-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">سجل إلغاء الترخيص</button>
-          <button type="button" onclick="exportCurrentRegisterExcel()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100">📥 تصدير السجل إكسل</button>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <button id="btn-new-closure" type="button" class="px-4 py-2 rounded-xl bg-rose-700 text-white text-xs sm:text-sm font-bold hover:bg-rose-800">+ تسجيل قرار غلق / فتح</button>
-          <button id="btn-new-revocation" type="button" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs sm:text-sm font-bold hover:bg-slate-900">+ تسجيل إلغاء ترخيص</button>
+        <div id="dec-toolbar-actions" class="flex flex-wrap gap-2">
+          <!-- Dynamically updated per decView -->
         </div>
       </div>
       <div id="decisions-list" class="space-y-3"></div>
     </section>
 
-    <!-- TAB 4: Correspondence (Rania's Green Archive + 48h Alerts + Entities) -->
+    <!-- TAB 4: Correspondence (الصادر والوارد) -->
     <section id="tab-correspondence" class="tab-panel hidden space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
         <div class="flex flex-wrap items-center gap-2">
@@ -249,11 +258,11 @@
           <button type="button" data-corr-filter="وارد" class="corr-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">الوارد</button>
           <button type="button" data-corr-filter="صادر" class="corr-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">الصادر</button>
           <button type="button" data-corr-filter="OVERDUE" class="corr-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700">تنبيهات 48 ساعة (<span id="corr-overdue-badge">0</span>)</button>
-          <button type="button" data-corr-filter="ENTITIES" class="corr-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-50 text-purple-700">الجهات والأقسام</button>
+          <button type="button" data-corr-filter="ENTITIES" class="corr-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-50 text-purple-700">دليل الجهات والأقسام</button>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button id="btn-export-corr-csv" type="button" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold hover:bg-emerald-100">تصدير CSV</button>
-          <button id="btn-new-corr" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800">+ تسجيل صادر / وارد</button>
+          <button type="button" onclick="openDateExportModal('correspondence')" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold hover:bg-emerald-100">📥 تصدير الصادر والوارد</button>
+          <button id="btn-new-corr" type="button" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800">+ تسجيل وارد / صادر</button>
         </div>
       </div>
 
@@ -272,30 +281,33 @@
       <div id="licensing-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
 
-    <!-- TAB 5B: Technical KPIs (مؤشرات الأداء الفنية) -->
+    <!-- TAB 5B: Technical KPIs (لوحة مؤشرات الأداء التنفيذية) -->
     <section id="tab-kpis" class="tab-panel hidden space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">مؤشرات الأداء الفنية — إدارة العلاج الحر بالإسكندرية</h2>
-          <p class="text-xs text-slate-500">إحصائيات المرورات، قرارات الغلق والفتح، الشكاوى، وإجمالي المنشآت حسب الفترة.</p>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">لوحة مؤشرات الأداء التنفيذية (KPIs Dashboard)</h2>
+          <p class="text-xs text-slate-500">تحليل المنشآت، المرورات (تلافي / تنفيذ غلق / جسيمة)، الشكاوى، القرارات، ومتوسط أزمنة الاستجابة.</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="kpi-year" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white">
-            <option value="all">كل السنوات</option>
-            <option value="2026" selected>2026</option>
-            <option value="2025">2025</option>
-          </select>
-          <select id="kpi-month" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white">
-            <option value="all">كل الشهور (سنوي)</option>
-            <option value="01">يناير</option><option value="02">فبراير</option><option value="03">مارس</option>
-            <option value="04">أبريل</option><option value="05">مايو</option><option value="06">يونيو</option>
-            <option value="07">يوليو</option><option value="08">أغسطس</option><option value="09">سبتمبر</option>
-            <option value="10">أكتوبر</option><option value="11">نوفمبر</option><option value="12">ديسمبر</option>
-          </select>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <label class="font-bold text-slate-600">من:</label>
+          <input id="kpi-from-date" type="date" class="border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white font-bold" onchange="renderKPIs()" />
+          <label class="font-bold text-slate-600">إلى:</label>
+          <input id="kpi-to-date" type="date" class="border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white font-bold" onchange="renderKPIs()" />
+          <button type="button" onclick="document.getElementById('kpi-from-date').value='';document.getElementById('kpi-to-date').value='';renderKPIs();" class="px-3 py-1.5 rounded-xl bg-slate-100 font-bold hover:bg-slate-200">كل الفترات</button>
         </div>
       </div>
-      <div id="kpi-cards-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
-      <div id="kpi-breakdown-box" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"></div>
+      <div id="kpi-cards-grid" class="space-y-4"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <h3 class="text-sm font-extrabold text-slate-800 mb-3">توزيع المنشآت حسب النوع والحالة</h3>
+          <div class="relative h-72"><canvas id="kpi-types-chart"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <h3 class="text-sm font-extrabold text-slate-800 mb-3">مؤشرات المرورات والشكاوى</h3>
+          <div class="relative h-72"><canvas id="kpi-ops-chart"></canvas></div>
+        </div>
+      </div>
+      <div id="kpi-breakdown-box" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm overflow-x-auto"></div>
     </section>
 
     <!-- TAB 6: Dashboard, Green Management & Security Audit -->
@@ -481,6 +493,41 @@
 
     let statusChartInstance = null;
     let searchDebounceTimer = null;
+
+    
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    const OFFICIAL_INSPECTORS = [
+      'د/ رشا احمد خميس سيف', 'د/ دينا احمد محمود', 'د/ ايه محمد حامد', 'د/ نور الدين عادل فرج',
+      'د/ ماري عادل طالب', 'د/ مي مصطفي الدسوقي', 'د/ دينا محمد عبد الحميد', 'د/ الشيماء صبحي يوسف',
+      'د/ شيماء بلاسي محمد', 'د/ ندا خميس حسن الخواجه', 'د/ بسمه احمد محمود', 'د/ محمود احمد عبد الخالق',
+      'د/ احمد عبد القادر مليجي', 'د/ مارسيل ميلاد ناصيف', 'د/ ميريت متي فارس', 'د/ بسمه محمد يوسف',
+      'د/ اماني ميشيل جرجس', 'د/ الشيماء محمد عبد الحليم', 'د/ فيبي لوكاس القس', 'د/ وليد حاتم صديق',
+      'د/ علي محمد علي سعد', 'د/ السيد محمد مصطفى السيد', 'د/ طارق علام محمد عبدالنبي', 'د/ محمد احمد محمد رجب',
+      'د/ ايمان مصطفى النحاس', 'د/ سمية احمد محمد محمود', 'د/ سلمى محمد كمال عبدالعال', 'د/ رشا حسين محمد حسن',
+      'د/ داليا محمد احمد السكري', 'د/ هلبيس البرت اسكندر', 'د/ هبة محمد رشاد', 'د/ هبة علي احمد',
+      'د/ هاجر عادل محمد', 'أ/ احمد فوزي احمد'
+    ];
+
+    const DEFAULT_OFFICIAL_ENTITIES = [
+      { id: 'ent-1', name: 'مديرية الشؤون الصحية بالإسكندرية', category: 'جهة حكومية', contact: 'مكتب وكيل الوزارة' },
+      { id: 'ent-2', name: 'خدمة المواطنين / قسم الشكاوى بالمديرية', category: 'جهة حكومية', contact: 'الشكاوى' },
+      { id: 'ent-3', name: 'إدارة الشؤون القانونية بالمديرية', category: 'جهة حكومية', contact: 'الشؤون القانونية' },
+      { id: 'ent-4', name: 'النيابة العامة بالإسكندرية', category: 'جهة قضائية', contact: 'النيابات' },
+      { id: 'ent-5', name: 'ديوان عام محافظة الإسكندرية', category: 'جهة حكومية', contact: 'المحافظة' },
+      { id: 'ent-6', name: 'هيئة الدواء المصرية (فرع الإسكندرية)', category: 'جهة رقابية', contact: 'التفتيش الصيدلي' },
+      { id: 'ent-7', name: 'إدارة الحماية المدنية بالإسكندرية', category: 'جهة أمنية', contact: 'الدفاع المدني' },
+      { id: 'ent-8', name: 'المسؤولية الطبية', category: 'جهة رقابية', contact: 'لجان الفحص' },
+      { id: 'ent-9', name: 'المجلس القومي للصحة النفسية', category: 'جهة رقابية', contact: 'الصحة النفسية' }
+    ];
 
     function showToast(msg, type = 'success') {
       const box = document.getElementById('toast-box');
@@ -782,36 +829,57 @@
       if (mainNav) mainNav.classList.remove('hidden');
       const role = state.role;
       const ep = state.extraPermissions || '';
-      const hasCorrPerm = ep.includes('رفع المستندات الواردة والصادرة') || ep.includes('الصادر والوارد');
+      const hasFullAccess = (role === 'director' || role === 'deputy' || ep.includes('جميع الصلاحيات') || ep.includes('مدير ادارة العلاج الحر') || ep.includes('تأشيرات'));
+      const hasCorrPerm = ep.includes('رفع المستندات الواردة والصادرة') || ep.includes('الصادر والوارد') || role === 'admin_staff';
+      const hasCompPerm = ep.includes('الشكاوى');
+      const hasLicPerm = ep.includes('معاينات');
+
       const displayRole = ep.includes('مدير ادارة العلاج الحر') ? 'مدير إدارة العلاج الحر' : (ROLE_LABELS[role] || role);
       document.getElementById('role-badge').textContent = displayRole;
       const btnManage = document.getElementById('btn-manage-accounts');
       if (btnManage) {
-        if (state.liveMode && state.currentUser && role === 'director') btnManage.classList.remove('hidden');
+        if (state.liveMode && state.currentUser && (role === 'director' || ep.includes('جميع الصلاحيات'))) btnManage.classList.remove('hidden');
         else btnManage.classList.add('hidden');
       }
+
+      const customAllowed = Array.isArray(state.allowedTabs) && state.allowedTabs.length ? state.allowedTabs : null;
+
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const tab = btn.dataset.tab;
-        let visible = true;
-        if (role === 'admin_staff' && tab !== 'search' && !(tab === 'correspondence' && hasCorrPerm)) visible = false;
-        if (role === 'inspector' && ['correspondence', 'dashboard'].includes(tab)) visible = false;
+        let visible = false;
+        if (tab === 'search' || tab === 'facilities') {
+          visible = true; // ثابتان للجميع
+        } else if (customAllowed) {
+          visible = customAllowed.includes(tab);
+        } else if (hasFullAccess) {
+          visible = true; // ماري + رانيا + د. رشا + النواب الثلاثة
+        } else if (role === 'admin_staff') {
+          visible = (tab === 'correspondence');
+        } else if (hasCompPerm && role === 'inspector') {
+          visible = ['complaints', 'inspections', 'library'].includes(tab);
+        } else if (role === 'inspector') {
+          visible = ['inspections', 'library'].includes(tab) || (tab === 'licensing' && hasLicPerm);
+        } else if (role === 'data_officer') {
+          visible = ['kpis', 'dashboard', 'library'].includes(tab);
+        }
         btn.style.display = visible ? 'inline-block' : 'none';
       });
-      if (role === 'admin_staff' && state.activeTab !== 'search' && !(state.activeTab === 'correspondence' && hasCorrPerm)) {
-        switchTab('search');
-      } else if (role === 'inspector' && ['correspondence', 'dashboard'].includes(state.activeTab)) {
-        switchTab('inspections');
+
+      const activeBtn = document.querySelector(`.nav-btn[data-tab="${state.activeTab}"]`);
+      if (activeBtn && activeBtn.style.display === 'none') {
+        switchTab('facilities');
       } else {
         updateEndorseAlertBadge();
-      loadSpecialtiesDropdown();
-      renderActiveTab();
+        loadSpecialtiesDropdown();
+        renderActiveTab();
       }
     }
 
     function switchTab(tabName) {
       state.activeTab = tabName;
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-      document.getElementById('tab-' + tabName).classList.remove('hidden');
+      const panel = document.getElementById('tab-' + tabName);
+      if (panel) panel.classList.remove('hidden');
       if (tabName === 'library') renderLibrary();
       document.querySelectorAll('.nav-btn').forEach(b => {
         if (b.dataset.tab === tabName) {
@@ -829,6 +897,7 @@
       if (state.activeTab === 'search') renderQuickSearch();
       if (state.activeTab === 'facilities') renderFacilities();
       if (state.activeTab === 'inspections') renderInspections();
+      if (state.activeTab === 'complaints') renderComplaintsTab();
       if (state.activeTab === 'correspondence') renderCorrespondence();
       if (state.activeTab === 'licensing') renderLicensing();
       if (state.activeTab === 'decisions') renderDecisions();
@@ -1021,6 +1090,7 @@
       const facSearchQ = (document.getElementById('fac-search-input')?.value || '').trim();
       const cFilter = document.getElementById('filter-contract')?.value || 'ALL';
       const mhOnly = document.getElementById('filter-mental-only')?.checked || false;
+      const ngoOnly = document.getElementById('filter-ngo-only')?.checked || false;
       const tbody = document.getElementById('facilities-tbody');
       const btnNew = document.getElementById('btn-new-facility');
       btnNew.style.display = canEditCore() ? 'inline-block' : 'none';
@@ -1036,6 +1106,7 @@
         if (facSearchQ) q = q.or(`name.ilike.%${facSearchQ}%,address.ilike.%${facSearchQ}%,license_number.ilike.%${facSearchQ}%,permanent_code.ilike.%${facSearchQ}%,technical_director.ilike.%${facSearchQ}%`);
         if (cFilter !== 'ALL') q = q.eq('contract_type', cFilter);
         if (mhOnly) q = q.not('mental_health_code', 'is', null);
+        if (ngoOnly) q = q.eq('is_social_ngo', true);
         const { data, count } = await q.order('permanent_code', { ascending: true }).range(from, to);
         rows = (data || []).map(mapDbFacility);
         state.facTotalCount = count || 0;
@@ -1049,7 +1120,9 @@
       } else {
         rows = state.facilities.filter(f =>
           (tFilter === 'ALL' || f.type === tFilter) &&
-          (sFilter === 'ALL' || f.status === sFilter)
+          (sFilter === 'ALL' || f.status === sFilter) &&
+          (!mhOnly || f.mental_health_code) &&
+          (!ngoOnly || f.is_social_ngo)
         );
         document.getElementById('fac-top-count').textContent = `إجمالي المطابق: ${rows.length} منشأة`;
         document.getElementById('fac-page-info').textContent = `عرض ${rows.length} منشأة (وضع تجريبي)`;
@@ -1086,104 +1159,124 @@
 
     function renderInspections() {
       const list = document.getElementById('inspections-list');
-      const canPlan = ['director', 'deputy'].includes(state.role);
-      const btnPlan = document.getElementById('btn-new-plan');
-      const btnComp = document.getElementById('btn-new-complaint');
-      if (btnPlan) btnPlan.classList.toggle('hidden', !(state.insView === 'plans' && canPlan));
-      if (btnComp) btnComp.classList.toggle('hidden', state.insView !== 'complaints');
+      const toolbar = document.getElementById('ins-toolbar-actions');
+      const canPlan = ['director', 'deputy'].includes(state.role) || (state.extraPermissions || '').includes('جميع الصلاحيات');
+      const sug = getInspectionSuggestions();
+      const sugBadge = document.getElementById('ins-suggestions-count');
+      if (sugBadge) sugBadge.textContent = sug.length;
 
-      if (state.insView === 'suggestions') {
-        const sugs = getInspectionSuggestions();
-        if (!sugs.length) {
-          list.innerHTML = `<div class="bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">لا توجد منشآت مقترحة معلقة حالياً — كل الأولويات تم إدراجها أو المرور عليها.</div>`;
-          return;
+      if (toolbar) {
+        if (state.insView === 'reports') {
+          toolbar.innerHTML = `
+            <button type="button" onclick="openDateExportModal('inspections')" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold hover:bg-emerald-100">📥 تصدير سجل المرور</button>
+            <button type="button" onclick="window.print()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-50">طباعة / PDF</button>
+            <button type="button" onclick="openNewInspectionModal()" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-bold hover:bg-teal-800">+ تسجيل مرور جديد</button>`;
+        } else if (state.insView === 'plans') {
+          toolbar.innerHTML = `
+            <button type="button" onclick="openDateExportModal('plans')" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold hover:bg-emerald-100">📥 تصدير خطة المرور</button>
+            <button type="button" onclick="downloadPlanTemplateExcel()" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-800 border border-slate-300 text-xs sm:text-sm font-bold hover:bg-slate-200">📄 تحميل قالب Excel</button>
+            ${canPlan ? `<button type="button" onclick="openUploadPlanExcelModal()" class="px-4 py-2 rounded-xl bg-indigo-700 text-white text-xs sm:text-sm font-bold hover:bg-indigo-800">+ رفع خطة مرور (Excel)</button>` : ''}`;
+        } else {
+          toolbar.innerHTML = `
+            <button type="button" onclick="openDateExportModal('suggestions')" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold hover:bg-emerald-100">📥 تصدير المقترحات</button>`;
         }
-        list.innerHTML = `<div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 font-bold">🎯 أولويات ومقترحات المرور لدكتورة آية والنواب: اضغطي <b>➕ أضف للخطة</b> لإدراج المنشأة وتوزيعها، وتُزال تلقائياً فور تسجيل المرور.</div>` + sugs.slice(0, 100).map(s => `
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div class="font-extrabold text-slate-900 text-sm">${escapeHtml(s.name)} <span class="text-xs font-mono text-teal-700">(${escapeHtml(s.code)})</span></div>
-              <div class="text-xs text-slate-600 mt-0.5">${escapeHtml(s.type)} | المنطقة: ${escapeHtml(s.district)} | العنوان: ${escapeHtml(s.address)}</div>
-              <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">${escapeHtml(s.reason)}</span>
-            </div>
-            <button type="button" onclick="addSuggestionToPlan('${escapeHtml(s.name).replace(/'/g, '')}', '${escapeHtml(s.reason).replace(/'/g, '')}')" class="px-3.5 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800 shrink-0">➕ أضف للخطة</button>
-          </div>`).join('');
-        return;
       }
+
       if (state.insView === 'plans') {
         if (!state.inspectionPlans.length) {
-          list.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">لا توجد خطة مرور مسجلة بعد. ${canPlan ? 'استخدمي زر "+ إضافة للخطة" لإضافة مهام المرور.' : ''}</div>`;
+          list.innerHTML = `<div class="bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">لا توجد خطط مرور مرفوعة حالياً. استخدمي زر <strong>+ رفع خطة مرور (Excel)</strong> لاستيراد الجدول دفعة واحدة.</div>`;
           return;
         }
         list.innerHTML = state.inspectionPlans.map(p => `
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div class="space-y-1">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${p.plan_type === 'مخطط' ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-800'}">${p.plan_type}${p.unplanned_category ? ' — ' + p.unplanned_category : ''}</span>
-                <span class="text-xs font-mono font-bold text-slate-500">${p.plan_date}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800">خطة مرور</span>
+                <span class="font-extrabold text-slate-900">${escapeHtml(p.facility_name)}</span>
+                <span class="text-xs text-slate-500">${escapeHtml(p.plan_date || '—')}</span>
               </div>
-              <h3 class="font-extrabold text-slate-900 text-sm">${p.facility_name}</h3>
-              <p class="text-xs text-slate-600"><strong>المفتشون:</strong> ${p.team_members || 'غير محدد'} ${p.notes ? '• ' + p.notes : ''}</p>
+              <div class="text-xs text-slate-600">الفريق: <strong>${escapeHtml(p.team_members || '—')}</strong> ${p.notes ? '— ' + escapeHtml(p.notes) : ''}</div>
             </div>
-            <span class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">${p.status || 'مجدول'}</span>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${p.status === 'تم التنفيذ' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${escapeHtml(p.status || 'مجدول')}</span>
           </div>`).join('');
         return;
       }
 
-      if (state.insView === 'complaints') {
-        if (!state.complaints.length) {
-          list.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">لا توجد شكاوى مسجلة حالياً.</div>`;
+      if (state.insView === 'suggestions') {
+        if (!sug.length) {
+          list.innerHTML = `<div class="bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">لا توجد منشآت متأخرة أو مقترحة للمرور حالياً.</div>`;
           return;
         }
-        list.innerHTML = state.complaints.map(cp => `
-          <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm space-y-1">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-xs text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full">${cp.source_entity || 'شكوى'}</span>
-              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">${cp.status || 'قيد الفحص'}</span>
+        list.innerHTML = sug.map(s => `
+          <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="font-extrabold text-slate-900">${escapeHtml(s.name)} <span class="text-xs font-mono text-slate-500">(${escapeHtml(s.code)})</span></div>
+              <div class="text-xs text-amber-800 mt-1">السبب: <strong>${escapeHtml(s.reason)}</strong> — ${escapeHtml(s.district)}</div>
             </div>
-            <h3 class="font-extrabold text-slate-900 text-sm">${cp.facility_name}</h3>
-            <p class="text-xs text-slate-600">${cp.subject || ''}</p>
-            <p class="text-xs text-slate-500"><strong>المكلف بالفحص:</strong> ${cp.assigned_inspectors || '—'} ${cp.inspection_result ? '• <strong>النتيجة:</strong> ' + cp.inspection_result : ''}</p>
+            <button type="button" onclick="addSuggestionToPlan('${escapeHtml(s.name)}', '${escapeHtml(s.reason)}')" class="px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700">➕ أضف للخطة</button>
           </div>`).join('');
         return;
       }
 
       if (!state.inspections.length) {
-        list.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">لا توجد تقارير مرور مسجلة حتى الآن.</div>`;
+        list.innerHTML = `<div class="bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">لا توجد تقارير مرور مسجلة بعد.</div>`;
         return;
       }
       list.innerHTML = state.inspections.map(ins => {
-        const fac = getFacilityById(ins.facility_id);
-        const facName = fac ? `${fac.name} (${fac.permanent_code || fac.temp_code})` : 'منشأة مسجلة';
-        const actionColor = ins.action === 'قرار غلق' ? 'bg-rose-100 text-rose-800'
-          : ins.action === 'إنذار' ? 'bg-amber-100 text-amber-800'
-          : ins.action === 'حفظ' ? 'bg-emerald-100 text-emerald-800'
-          : 'bg-sky-100 text-sky-800';
-
-        const directorControls = (['director', 'deputy'].includes(state.role)) ? `
-          <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2 no-print">
-            <span class="text-xs font-bold text-slate-500">تأشيرة المدير:</span>
-            <button type="button" data-ins-action="${ins.id}:حفظ" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold hover:bg-emerald-100">حفظ</button>
-            <button type="button" data-ins-action="${ins.id}:إعادة مرور" class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 text-xs font-bold hover:bg-sky-100">إعادة مرور</button>
-            <button type="button" data-ins-action="${ins.id}:إنذار" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold hover:bg-amber-100">إنذار</button>
-            <button type="button" data-ins-action="${ins.id}:قرار غلق" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100">قرار غلق</button>
-          </div>` : '';
-
+        const f = getFacilityById(ins.facility_id);
+        const fName = ins.facility_name || f?.name || 'منشأة غير مسجلة';
+        const code = ins.temp_code || f?.permanent_code || f?.temp_code || '—';
+        const insStr = Array.isArray(ins.inspectors_list) && ins.inspectors_list.length ? ins.inspectors_list.join('، ') : (ins.inspector_names || '—');
         return `
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-white">${ins.code}</span>
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${ins.plan_type === 'مخطط' ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-700'}">${ins.plan_type || 'مخطط'}${ins.unplanned_category ? ' (' + ins.unplanned_category + ')' : ''}</span>
-                <span class="text-xs font-bold text-slate-600">${ins.type} • ${ins.date}</span>
-                ${ins.repeated ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs font-bold">مخالفة متكررة!</span>' : ''}
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-800">${escapeHtml(ins.inspection_type || 'مرور')}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">${escapeHtml(ins.inspection_sub_role || 'مرور دوري')}</span>
+                <span class="font-extrabold text-slate-900">${escapeHtml(fName)}</span>
+                <span class="font-mono text-xs text-slate-500">(${escapeHtml(code)})</span>
               </div>
-              <span class="px-3 py-1 rounded-full text-xs font-bold ${actionColor}">${ins.action}${ins.closure_days ? ` (${ins.closure_days} يوم)` : ''}</span>
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-500">${escapeHtml(ins.inspection_date || '—')}</span>
+                <button type="button" onclick='printOfficialInspectionPdf(${JSON.stringify(ins).replace(/'/g, "&#39;")})' class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200">🖨️ PDF</button>
+              </div>
             </div>
-            <h3 class="font-extrabold text-slate-900 text-sm sm:text-base">${facName}</h3>
-            <p class="text-xs text-slate-600 mt-1"><strong>المفتش:</strong> ${ins.team_members || ins.inspector} | <strong>المخالفات:</strong> ${ins.violations || 'لا توجد مخالفات'}</p>
-            ${directorControls}
+            <div class="text-xs text-slate-600">القائمون بالمرور: <strong>${escapeHtml(insStr)}</strong> | الموقف: <strong>${escapeHtml(ins.license_state || '—')}</strong> | النتيجة: <strong>${escapeHtml(ins.official_outcome || '—')}</strong></div>
+            ${ins.violations ? `<div class="text-xs text-rose-700 bg-rose-50 rounded-lg p-2">الملاحظات والسلبيات: ${escapeHtml(ins.violations)}</div>` : ''}
           </div>`;
       }).join('');
+    }
+
+    function renderComplaintsTab() {
+      const list = document.getElementById('complaints-list');
+      if (!list) return;
+      // Combine complaints table + incoming correspondence routed to الشكاوى
+      const routedIncoming = (state.correspondence || []).filter(c => c.direction === 'وارد' && (c.endorsement_notes || '').includes('شكاوى'));
+      if (!state.complaints.length && !routedIncoming.length) {
+        list.innerHTML = `<div class="bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">لا توجد شكاوى واردة حالياً. عند ورود شكوى في الصادر والوارد وتأشيرها للشكاوى ستظهر هنا تلقائياً.</div>`;
+        return;
+      }
+      const rowsHtml = state.complaints.map(c => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-start gap-3">
+            ${c.status !== 'تم الرد' && c.status !== 'مغلق' ? `<input type="checkbox" class="comp-bulk-cb mt-1 w-4 h-4 accent-indigo-700" value="${escapeHtml(c.id)}" />` : ''}
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${c.status === 'تم الرد' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${escapeHtml(c.status || 'قيد الفحص')}</span>
+                <span class="font-extrabold text-slate-900">${escapeHtml(c.facility_name || 'شكوى عامة')}</span>
+                ${c.incoming_no ? `<span class="text-xs font-mono bg-slate-100 px-2 py-0.5 rounded">وارد: ${escapeHtml(c.incoming_no)}</span>` : ''}
+                ${c.complaint_no ? `<span class="text-xs font-mono bg-indigo-50 text-indigo-800 px-2 py-0.5 rounded">شكوى رقم: ${escapeHtml(c.complaint_no)}</span>` : ''}
+              </div>
+              <div class="text-xs text-slate-600">${escapeHtml(c.subject || '—')}</div>
+              <div class="text-[11px] text-slate-500">تاريخ الشكوى الفعلي: ${escapeHtml(c.actual_date || c.created_at?.slice(0,10) || '—')} ${c.outgoing_no ? `| رقم الصادر: <strong>${escapeHtml(c.outgoing_no)}</strong>` : ''} ${c.reply_route ? `| المسار: <strong>${escapeHtml(c.reply_route)}</strong>` : ''}</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            ${c.reply_pdf_url ? `<a href="${escapeHtml(c.reply_pdf_url)}" target="_blank" class="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 text-xs font-bold">📄 ملف الرد</a>` : ''}
+            <button type="button" onclick="assignComplaintNoPrompt('${escapeHtml(c.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200">✏️ رقم الشكوى</button>
+          </div>
+        </div>`).join('');
+      list.innerHTML = rowsHtml;
     }
 
     function isCorrOverdue(c) {
@@ -1281,63 +1374,47 @@
     }
 
     function renderDashboard() {
-      const st = state.liveStats || {
-        total: state.facilities.length,
-        licensed: state.facilities.filter(f => f.status === 'مرخص ساري').length,
-        cancelled: state.facilities.filter(f => f.status === 'ملغى الترخيص').length,
-        under: state.facilities.filter(f => f.status === 'تحت الترخيص').length,
-        unlicensed: state.facilities.filter(f => f.status === 'غير مرخص').length
-      };
-      const openCorr = state.correspondence.filter(c => c.direction === 'وارد' && c.status === 'مفتوح - بانتظار الرد').length;
-      const closures = state.inspections.filter(i => i.action === 'قرار غلق').length;
+      const kpiStrip = document.getElementById('kpi-strip');
+      const greenStrip = document.getElementById('green-kpi-strip');
+      const facs = state.facilities || [];
+      const ins = state.inspections || [];
+      const validWaste = ins.filter(i => (i.waste_contract_status || '').includes('ساري')).length;
+      const missingWaste = ins.filter(i => i.waste_contract_status && !(i.waste_contract_status || '').includes('ساري')).length;
+      const civilDefOk = facs.filter(f => f.civil_defense_ok).length;
+      const digitalDocsCount = (state.correspondence?.length || 0) + (state.inspections?.length || 0) + (state.closureDecisions?.length || 0);
+      const co2SavedKg = Math.round(digitalDocsCount * 0.42);
 
-      const plannedCount = state.inspections.filter(i => i.plan_type === 'مخطط').length;
-      const unplannedCount = state.inspections.length - plannedCount;
-      const digitalDocs = state.correspondence.length + state.inspections.length + (st.requestsTotal || state.licensing.length);
-      const paperSaved = digitalDocs * 15;
-      const co2Saved = (paperSaved * 0.005).toFixed(1);
+      kpiStrip.innerHTML = `
+        <div class="bg-white rounded-2xl border p-4 shadow-sm"><div class="text-xs text-slate-500 font-bold">إجمالي عقود النفايات السارية (المرصودة)</div><div class="text-2xl font-extrabold text-emerald-700 mt-1">${validWaste}</div></div>
+        <div class="bg-white rounded-2xl border p-4 shadow-sm"><div class="text-xs text-slate-500 font-bold">مخالفات / نقص عقود النفايات</div><div class="text-2xl font-extrabold text-rose-700 mt-1">${missingWaste}</div></div>
+        <div class="bg-white rounded-2xl border p-4 shadow-sm"><div class="text-xs text-slate-500 font-bold">مستوفي الحماية المدنية (ISO 45001)</div><div class="text-2xl font-extrabold text-teal-700 mt-1">${civilDefOk}</div></div>
+        <div class="bg-white rounded-2xl border p-4 shadow-sm"><div class="text-xs text-slate-500 font-bold">أثر التحول الرقمي (معاملات بدون ورق)</div><div class="text-2xl font-extrabold text-indigo-700 mt-1">${digitalDocsCount}</div></div>`;
 
-      document.getElementById('kpi-strip').innerHTML = [
-        { label: 'إجمالي المنشآت', val: st.total.toLocaleString(), color: 'text-slate-900' },
-        { label: 'منشآت مرخصة سارية', val: st.licensed.toLocaleString(), color: 'text-emerald-700' },
-        { label: 'تقارير المرور (مخطط / غير)', val: `${state.inspections.length} (${plannedCount}/${unplannedCount})`, color: 'text-indigo-700' },
-        { label: 'غلق / شكاوى / وارد مفتوح', val: `${closures} / ${state.complaints.length} / ${openCorr}`, color: 'text-rose-600' }
-      ].map(k => `
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <div class="text-xs text-slate-500 font-semibold">${k.label}</div>
-          <div class="text-xl sm:text-2xl font-extrabold mt-1 ${k.color}">${k.val}</div>
-        </div>`).join('');
+      greenStrip.innerHTML = `
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4"><div class="text-xs font-bold text-emerald-900">🌿 توفير الورق والانبعاثات</div><div class="text-sm font-extrabold text-emerald-800 mt-1">تم توفير نحو ${co2SavedKg} كجم CO₂ عبر الأرشفة الإلكترونية وتجميع المرورات.</div></div>
+        <div class="bg-teal-50 border border-teal-200 rounded-2xl p-4"><div class="text-xs font-bold text-teal-900">🦺 السلامة المهنية (ISO 45001)</div><div class="text-sm font-extrabold text-teal-800 mt-1">متابعة اشتراطات الحماية المدنية والتعقيم المركزي بالمنشآت.</div></div>
+        <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4"><div class="text-xs font-bold text-indigo-900">♻️ التداول الآمن للنفايات الطبية</div><div class="text-sm font-extrabold text-indigo-800 mt-1">مراقبة سريان عقود النفايات الخطرة في كل مرور ميداني.</div></div>`;
 
-      document.getElementById('green-kpi-strip').innerHTML = [
-        { label: 'مؤشر الإدارة الخضراء (أوراق موفرة)', val: `${paperSaved.toLocaleString()} ورقة`, sub: 'نتيجة التحول الرقمي للمكاتبات والتقارير' },
-        { label: 'خفض الانبعاثات الكربونية (CO2)', val: `${co2Saved} كجم`, sub: 'مساهمة بيئية مباشرة للإدارة' },
-        { label: 'نسبة التعامل اللاورقي', val: '100% رقمي', sub: `${digitalDocs.toLocaleString()} معاملة إلكترونية موثقة` }
-      ].map(g => `
-        <div class="bg-gradient-to-l from-emerald-800 to-teal-800 text-white rounded-2xl p-4 shadow-sm">
-          <div class="text-xs text-emerald-100 font-bold">${g.label}</div>
-          <div class="text-2xl font-extrabold mt-1">${g.val}</div>
-          <div class="text-[11px] text-emerald-200 mt-1">${g.sub}</div>
-        </div>`).join('');
-
-      document.getElementById('audit-log-list').innerHTML = state.auditLogs.map(a => `
-        <div class="py-2 flex items-center justify-between gap-2">
-          <div><strong class="text-slate-800">${a.user}:</strong> <span class="text-slate-600">${a.action}</span></div>
-          <span class="font-mono text-slate-400 shrink-0">${a.time}</span>
-        </div>`).join('');
-
-      const ctx = document.getElementById('status-chart').getContext('2d');
-      if (statusChartInstance) statusChartInstance.destroy();
-      statusChartInstance = new Chart(ctx, {
-        type: 'doughnut',
-        data: {
-          labels: ['مرخص ساري', 'قيد البحث', 'تحت الترخيص', 'ملغى الترخيص', 'غير مرخص'],
-          datasets: [{
-            data: [st.licensed, st.investigating || 0, st.under, st.cancelled, st.unlicensed],
-            backgroundColor: ['#059669', '#d97706', '#0284c7', '#64748b', '#e11d48']
-          }]
-        },
-        options: { responsive: true, maintainAspectRatio: false }
-      });
+      const ctx = document.getElementById('status-chart');
+      if (ctx && typeof Chart !== 'undefined') {
+        if (state.chartInstance) state.chartInstance.destroy();
+        state.chartInstance = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: ['عقود نفايات سارية', 'نقص / انتهاء عقد نفايات', 'مستوفي حماية مدنية'],
+            datasets: [{ data: [validWaste || 1, missingWaste, civilDefOk], backgroundColor: ['#0f766e', '#e11d48', '#4f46e5'] }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      }
+      const logBox = document.getElementById('audit-log-list');
+      if (logBox) {
+        logBox.innerHTML = (state.auditLogs || []).slice(0, 30).map(l => `
+          <div class="py-2 flex items-center justify-between gap-2">
+            <div><strong class="text-slate-800">${escapeHtml(l.action || 'نشاط')}</strong> — <span class="text-slate-600">${escapeHtml(l.details || '')}</span></div>
+            <div class="text-[11px] text-slate-400 shrink-0">${escapeHtml(l.user_name || '')} • ${escapeHtml((l.created_at || '').slice(0,16).replace('T',' '))}</div>
+          </div>`).join('') || '<div class="py-4 text-center text-slate-400">لا توجد سجلات نشاط بعد.</div>';
+      }
     }
 
     function openModal(title, html) {
@@ -1409,54 +1486,78 @@
       });
     }
 
-    function openManageAccountsModal() {
+    async function openManageAccountsModal() {
       state.parsedAccountsCsv = [];
-      openModal('إدارة حسابات الموظفين (مدير النظام فقط)', `
-        <div class="space-y-4">
-          <div class="p-3 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 space-y-1">
-            <p class="font-bold">رفع ملف الحسابات (staff_accounts_credentials.csv):</p>
-            <p>ارفعي ملف الـ CSV لإنشاء حسابات الفريق كله دفعة واحدة مع ربط الاسم والدور والصلاحيات الإضافية تلقائياً.</p>
-            <input id="csv-accounts-file" type="file" accept=".csv" class="mt-2 block w-full text-xs text-slate-700 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-teal-700 file:text-white file:font-bold hover:file:bg-teal-800" />
+      let profiles = [];
+      if (state.liveMode && state.supabaseClient) {
+        const { data } = await state.supabaseClient.from('profiles').select('*').order('full_name', { ascending: true });
+        profiles = data || [];
+      }
+      const nowMs = Date.now();
+      const onlineCount = profiles.filter(p => p.last_seen_at && (nowMs - new Date(p.last_seen_at).getTime()) < 5 * 60 * 1000).length;
+      const rowsHtml = profiles.map(p => {
+        const isOnline = p.last_seen_at && (nowMs - new Date(p.last_seen_at).getTime()) < 5 * 60 * 1000;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-2 font-bold text-slate-900">${escapeHtml(p.full_name || p.username || '—')}</td>
+            <td class="p-2 font-mono text-[11px]">${escapeHtml(p.username || p.email || '—')}</td>
+            <td class="p-2">${escapeHtml(ROLE_LABELS[p.role] || p.role || '—')}</td>
+            <td class="p-2">${isOnline ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">🟢 متصل الآن</span>' : `<span class="text-slate-400">${escapeHtml((p.last_seen_at || 'غير مسجل').slice(0,16).replace('T',' '))}</span>`}</td>
+            <td class="p-2 flex flex-wrap gap-1">
+              <button type="button" onclick="copyPasswordResetSql('${escapeHtml(p.email || (p.username + '@elaghor.local'))}', '${escapeHtml(p.full_name || p.username)}')" class="px-2 py-1 rounded bg-amber-50 text-amber-800 font-bold hover:bg-amber-100">🔑 Reset</button>
+              <button type="button" onclick="openEditUserTabsModal('${escapeHtml(p.id)}', '${escapeHtml(p.full_name || p.username)}', '${escapeHtml(p.role || '')}')" class="px-2 py-1 rounded bg-indigo-50 text-indigo-800 font-bold hover:bg-indigo-100">🛡️ الصلاحيات</button>
+            </td>
+          </tr>`;
+      }).join('');
+
+      openModal('لوحة إدارة الحسابات والصلاحيات (مدير النظام)', `
+        <div class="space-y-4 text-xs">
+          <div class="grid grid-cols-3 gap-2">
+            <div class="p-3 rounded-xl bg-teal-50 border border-teal-200"><div class="text-slate-600 font-bold">إجمالي الحسابات</div><div class="text-xl font-extrabold text-teal-800">${profiles.length}</div></div>
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-slate-600 font-bold">متصل الآن</div><div class="text-xl font-extrabold text-emerald-700">${onlineCount}</div></div>
+            <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200"><div class="text-slate-600 font-bold">آخر حركات السجل</div><div class="text-xl font-extrabold text-indigo-800">${(state.auditLogs || []).length}</div></div>
           </div>
-          <div id="csv-accounts-preview" class="hidden space-y-2">
-            <div class="flex items-center justify-between text-xs font-bold">
-              <span id="csv-accounts-count" class="text-slate-700"></span>
-              <span id="csv-accounts-progress" class="text-teal-700"></span>
-            </div>
-            <div class="max-h-44 overflow-y-auto border rounded-xl">
-              <table class="w-full text-right text-[11px]">
-                <thead class="bg-slate-50 text-slate-600 font-bold sticky top-0">
-                  <tr>
-                    <th class="p-2">الاسم</th>
-                    <th class="p-2">المستخدم</th>
-                    <th class="p-2">الدور</th>
-                    <th class="p-2">الحالة</th>
-                  </tr>
-                </thead>
-                <tbody id="csv-accounts-tbody" class="divide-y divide-slate-100"></tbody>
-              </table>
-            </div>
-            <button id="btn-run-bulk-signup" type="button" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold hover:bg-teal-800">إنشاء جميع الحسابات الآن</button>
+
+          <div class="max-h-56 overflow-y-auto border rounded-xl">
+            <table class="w-full text-right text-[11px]">
+              <thead class="bg-slate-50 text-slate-600 font-bold sticky top-0">
+                <tr><th class="p-2">الاسم</th><th class="p-2">المستخدم</th><th class="p-2">الدور</th><th class="p-2">الحالة / آخر ظهور</th><th class="p-2">إجراءات</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">${rowsHtml || '<tr><td colspan="5" class="p-4 text-center text-slate-400">سجلي الدخول بوضع Supabase لعرض الحسابات.</td></tr>'}</tbody>
+            </table>
           </div>
+
+          <details class="border rounded-xl p-3 bg-teal-50/50">
+            <summary class="font-bold cursor-pointer text-teal-900">📥 رفع ملف الحسابات المجمّع (CSV)</summary>
+            <div class="mt-2 space-y-2">
+              <input id="csv-accounts-file" type="file" accept=".csv" class="block w-full text-xs" />
+              <div id="csv-accounts-preview" class="hidden space-y-2">
+                <div class="flex justify-between font-bold"><span id="csv-accounts-count"></span><span id="csv-accounts-progress" class="text-teal-700"></span></div>
+                <div class="max-h-36 overflow-y-auto border rounded-xl bg-white"><table class="w-full text-right text-[11px]"><tbody id="csv-accounts-tbody"></tbody></table></div>
+                <button id="btn-run-bulk-signup" type="button" class="w-full py-2 rounded-xl bg-teal-700 text-white font-bold">إنشاء جميع الحسابات الآن</button>
+              </div>
+            </div>
+          </details>
+
           <details class="border rounded-xl p-3 bg-slate-50">
-            <summary class="text-xs font-bold cursor-pointer text-slate-700">+ إضافة حساب واحد يدوياً</summary>
+            <summary class="font-bold cursor-pointer text-slate-700">+ إضافة حساب واحد يدوياً</summary>
             <form id="form-single-account" class="space-y-2 mt-3">
-              <input id="sa-name" required class="w-full border rounded-lg px-2.5 py-1.5 text-xs" placeholder="الاسم الكامل (مثال: د/ سارة علي)" />
+              <input id="sa-name" required class="w-full border rounded-lg px-2.5 py-1.5" placeholder="الاسم الكامل" />
               <div class="grid grid-cols-2 gap-2">
-                <input id="sa-user" required class="w-full border rounded-lg px-2.5 py-1.5 text-xs" placeholder="اسم المستخدم (sara.ali)" dir="ltr" />
-                <input id="sa-pass" required minlength="6" class="w-full border rounded-lg px-2.5 py-1.5 text-xs" placeholder="كلمة المرور (Elag#1234)" dir="ltr" />
+                <input id="sa-user" required class="w-full border rounded-lg px-2.5 py-1.5" placeholder="اسم المستخدم" dir="ltr" />
+                <input id="sa-pass" required minlength="6" class="w-full border rounded-lg px-2.5 py-1.5" placeholder="كلمة المرور" dir="ltr" />
               </div>
               <div class="grid grid-cols-2 gap-2">
-                <select id="sa-role" class="w-full border rounded-lg px-2.5 py-1.5 text-xs">
+                <select id="sa-role" class="w-full border rounded-lg px-2.5 py-1.5">
                   <option value="inspector">مفتش ميداني</option>
                   <option value="deputy">نائب المدير</option>
-                  <option value="admin_staff">موظف إداري (Viewer)</option>
+                  <option value="admin_staff">موظف إداري (صادر ووارد)</option>
                   <option value="data_officer">مسؤول البيانات</option>
                   <option value="director">مدير النظام</option>
                 </select>
-                <input id="sa-extra" class="w-full border rounded-lg px-2.5 py-1.5 text-xs" placeholder="صلاحيات إضافية (اختياري)" />
+                <input id="sa-extra" class="w-full border rounded-lg px-2.5 py-1.5" placeholder="صلاحيات (مثال: الشكاوى، معاينات)" />
               </div>
-              <button type="submit" class="w-full py-2 rounded-lg bg-slate-800 text-white text-xs font-bold hover:bg-slate-900">إنشاء الحساب</button>
+              <button type="submit" class="w-full py-2 rounded-lg bg-slate-800 text-white font-bold">إنشاء الحساب</button>
             </form>
           </details>
         </div>`);
@@ -1465,138 +1566,288 @@
     function openNewFacilityModal() {
       const opts = FACILITY_TYPES.map(t => `<option value="${t.code}">${t.name} (${t.code})</option>`).join('');
       openModal('تسجيل منشأة جديدة', `
-        <form id="form-new-facility" class="space-y-3">
-          <div><label class="block text-xs font-bold mb-1">نوع المنشأة</label>
-            <select id="nf-type" class="w-full border rounded-xl px-3 py-2">${opts}</select></div>
-          <div><label class="block text-xs font-bold mb-1">اسم المنشأة</label>
+        <form id="form-new-facility" class="space-y-3 text-xs">
+          <div><label class="block font-bold mb-1">نوع المنشأة <span class="text-rose-600">*</span></label>
+            <select id="nf-type" onchange="applyFacilityFormRules('nf')" class="w-full border rounded-xl px-3 py-2">${opts}</select></div>
+          <div><label class="block font-bold mb-1">اسم المنشأة <span class="text-rose-600">*</span></label>
             <input id="nf-name" required class="w-full border rounded-xl px-3 py-2" placeholder="اسم المستشفى أو العيادة" /></div>
           <div class="grid grid-cols-2 gap-2">
-            <div><label class="block text-xs font-bold mb-1">الحالة</label>
-              <select id="nf-status" class="w-full border rounded-xl px-3 py-2 text-xs">
+            <div><label class="block font-bold mb-1">الحالة <span class="text-rose-600">*</span></label>
+              <select id="nf-status" onchange="applyFacilityFormRules('nf')" class="w-full border rounded-xl px-3 py-2">
                 <option value="مرخص ساري">مرخص ساري (يُصرف كود دائم)</option>
                 <option value="غير مرخص">غير مرخص (كود ضبط مؤقت)</option>
-                <option value="ملغى الترخيص">ملغى الترخيص (للأرقام الفارغة/الملغاة)</option>
+                <option value="تحت الترخيص">تحت الترخيص</option>
+                <option value="ملغى الترخيص">ملغى الترخيص</option>
                 <option value="قيد البحث">قيد البحث</option>
               </select></div>
-            <div><label class="block text-xs font-bold mb-1">التخصص</label>
-              <input id="nf-specialty" class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="جلدية، طب نفسي..." /></div>
+            <div id="nf-spec-wrap"><label class="block font-bold mb-1">التخصص</label>
+              <input id="nf-specialty" oninput="applyFacilityFormRules('nf')" class="w-full border rounded-xl px-3 py-2" placeholder="جلدية، طب نفسي، جراحة..." /></div>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <div><label class="block text-xs font-bold mb-1">رقم الرخصة</label>
-              <input id="nf-license" class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="مثال: 205/2026" /></div>
-            <div><label class="block text-xs font-bold mb-1">تاريخ الترخيص</label>
-              <input id="nf-license-date" type="date" class="w-full border rounded-xl px-3 py-2 text-xs" /></div>
+            <div><label class="block font-bold mb-1">رقم الرخصة <span id="nf-lic-star" class="text-rose-600">*</span></label>
+              <input id="nf-license" class="w-full border rounded-xl px-3 py-2" placeholder="مثال: 205/2026" /></div>
+            <div><label class="block font-bold mb-1">تاريخ الترخيص</label>
+              <input id="nf-license-date" type="date" class="w-full border rounded-xl px-3 py-2" /></div>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div><label class="block text-xs font-bold mb-1">صاحب المنشأة (المالك)</label>
-              <input id="nf-owner" class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="الاسم" /></div>
-            <div><label class="block text-xs font-bold mb-1">تليفون المالك</label>
-              <input id="nf-owner-phone" class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="01..." /></div>
+          <div id="nf-capacity-wrap" class="grid grid-cols-2 gap-2">
+            <div id="nf-beds-box"><label class="block font-bold mb-1">عدد الأسرّة <span id="nf-beds-star" class="text-rose-600 hidden">*</span></label>
+              <input id="nf-beds" type="number" min="0" value="0" class="w-full border rounded-xl px-3 py-2" /></div>
+            <div id="nf-dental-box" class="hidden"><label class="block font-bold mb-1">عدد وحدات الأسنان (Units) <span class="text-rose-600">*</span></label>
+              <input id="nf-dental" type="number" min="0" value="1" class="w-full border rounded-xl px-3 py-2" /></div>
           </div>
-          <div><label class="block text-xs font-bold mb-1">اسم المدير الفني</label>
-            <input id="nf-director" required class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="د. ..." /></div>
+          <div id="nf-mh-box" class="hidden p-2.5 rounded-xl bg-teal-50 border border-teal-200">
+            <label class="block font-bold text-teal-900 mb-1">كود المجلس القومي للصحة النفسية (إلزامي للطب النفسي والإدمان) <span class="text-rose-600">*</span></label>
+            <input id="nf-mh-code" class="w-full border rounded-lg px-3 py-1.5 bg-white" placeholder="مثال: MH-ALEX-..." />
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-50 border space-y-2">
+            <div class="font-bold text-slate-800">بيانات المالك والمدير الفني:</div>
+            <div class="grid grid-cols-3 gap-2">
+              <input id="nf-owner" class="border rounded-lg px-2.5 py-1.5 bg-white" placeholder="اسم المالك" />
+              <input id="nf-owner-phone" class="border rounded-lg px-2.5 py-1.5 bg-white" placeholder="تليفون المالك" />
+              <input id="nf-owner-spec" class="border rounded-lg px-2.5 py-1.5 bg-white" placeholder="تخصص المالك (دكتور إيه؟)" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <input id="nf-director" class="border rounded-lg px-2.5 py-1.5 bg-white" placeholder="اسم المدير الفني" />
+              <input id="nf-dir-phone" class="border rounded-lg px-2.5 py-1.5 bg-white" placeholder="تليفون المدير الفني" />
+              <input id="nf-dir-spec" class="border rounded-lg px-2.5 py-1.5 bg-white" placeholder="تخصص المدير الفني" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="flex items-center gap-1.5 font-bold text-slate-700">
+                <input id="nf-dir-govt" type="checkbox" onchange="document.getElementById('nf-dir-govt-entity').classList.toggle('hidden', !this.checked)" /> يعمل بجهة حكومية؟
+              </label>
+              <input id="nf-dir-govt-entity" class="hidden flex-1 border rounded-lg px-2.5 py-1 bg-white" placeholder="اسم الجهة الحكومية..." />
+            </div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-purple-50/60 border border-purple-200 space-y-2">
+            <label class="flex items-center gap-2 font-bold text-purple-900">
+              <input id="nf-ngo-check" type="checkbox" onchange="document.getElementById('nf-ngo-fields').classList.toggle('hidden', !this.checked)" />
+              تابع لجمعية مشهرة بوزارة التضامن الاجتماعي
+            </label>
+            <div id="nf-ngo-fields" class="hidden grid grid-cols-3 gap-2">
+              <input id="nf-ngo-name" class="border rounded-lg px-2 py-1 bg-white" placeholder="اسم الجمعية *" />
+              <input id="nf-ngo-reg" class="border rounded-lg px-2 py-1 bg-white" placeholder="رقم الإشهار *" />
+              <input id="nf-ngo-year" type="number" class="border rounded-lg px-2 py-1 bg-white" placeholder="سنة الإشهار *" />
+            </div>
+          </div>
+          <div><label class="block font-bold mb-1">العنوان التفصيلي <span class="text-rose-600">*</span> (يستنتج الحي والقسم تلقائياً)</label>
+            <div class="flex gap-1.5">
+              <input id="nf-address" required oninput="autoInferDistrictPolice('nf')" class="flex-1 border rounded-xl px-3 py-2" placeholder="مثال: 25 شارع فوزي معاذ - سموحة" />
+              <button type="button" onclick="geocodeAddressToLeaflet('nf')" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold whitespace-nowrap">📍 خريطة</button>
+            </div>
+          </div>
           <div class="grid grid-cols-3 gap-2">
-            <div><label class="block text-xs font-bold mb-1">قسم الشرطة</label>
-              <input id="nf-police" class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="سيدي جابر..." /></div>
-            <div><label class="block text-xs font-bold mb-1">الحي</label>
-              <input id="nf-district" class="w-full border rounded-xl px-3 py-2 text-xs" placeholder="شرق / وسط..." /></div>
-            <div><label class="block text-xs font-bold mb-1">نوع العقد</label>
-              <select id="nf-contract" class="w-full border rounded-xl px-3 py-2 text-xs">
+            <div><label class="block font-bold mb-1">قسم الشرطة</label>
+              <input id="nf-police" class="w-full border rounded-xl px-3 py-2" placeholder="سيدي جابر..." /></div>
+            <div><label class="block font-bold mb-1">الحي <span class="text-rose-600">*</span></label>
+              <input id="nf-district" required class="w-full border rounded-xl px-3 py-2" placeholder="شرق / وسط..." /></div>
+            <div><label class="block font-bold mb-1">نوع العقد</label>
+              <select id="nf-contract" onchange="applyFacilityFormRules('nf')" class="w-full border rounded-xl px-3 py-2">
                 <option value="">—</option>
                 <option value="تمليك">تمليك</option>
                 <option value="إيجار قديم">إيجار قديم (مشاهرة)</option>
                 <option value="إيجار جديد">إيجار جديد</option>
               </select></div>
           </div>
-          <div><label class="block text-xs font-bold mb-1">العنوان التفصيلي</label>
-            <input id="nf-address" required class="w-full border rounded-xl px-3 py-2 text-xs" /></div>
+          <div id="nf-contract-end-box" class="hidden">
+            <label class="block font-bold mb-1 text-rose-700">تاريخ انتهاء عقد الإيجار الجديد <span class="text-rose-600">*</span></label>
+            <input id="nf-contract-end" type="date" class="w-full border border-rose-300 rounded-xl px-3 py-2" />
+          </div>
+          <div id="nf-map-box" class="hidden space-y-1">
+            <div id="nf-leaflet-map" class="w-full h-44 rounded-xl border border-slate-300 z-10"></div>
+            <div class="flex gap-2 text-[11px] text-slate-500">
+              <input id="nf-lat" class="border rounded px-2 py-0.5 w-28" placeholder="Lat" readonly />
+              <input id="nf-lng" class="border rounded px-2 py-0.5 w-28" placeholder="Lng" readonly />
+              <a id="nf-gmaps-link" href="#" target="_blank" class="text-teal-700 font-bold underline hidden">فتح في Google Maps ↗</a>
+            </div>
+          </div>
           <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold hover:bg-teal-800">حفظ وتوليد الكود تلقائياً</button>
         </form>`);
+      setTimeout(() => applyFacilityFormRules('nf'), 50);
     }
 
     function openNewInspectionModal() {
-      const fOpts = state.facilities.slice(0, 150).map(f => `<option value="${f.id}">${f.name} (${f.permanent_code || f.temp_code || '—'})</option>`).join('');
-      openModal('تسجيل تقرير مرور ميداني', `
+      const fTypeOpts = `<option value="">— اختاري النوع —</option>` + FACILITY_TYPES.map(t => `<option value="${t.code}">${t.name}</option>`).join('');
+      const inspOpts = `<option value="">— اختاري المفتش —</option>` + OFFICIAL_INSPECTORS.map(n => `<option value="${n}">${n}</option>`).join('');
+      openModal('تسجيل مرور ميداني (نموذج الإدخال الشامل — 4 خطوات)', `
         <form id="form-new-inspection" class="space-y-3 text-xs">
-          <div><label class="block font-bold mb-1">المنشأة</label>
-            <select id="ni-fac" class="w-full border rounded-xl px-3 py-2">${fOpts}</select></div>
-          <div class="grid grid-cols-2 gap-2">
-            <div><label class="block font-bold mb-1">نوع المرور</label>
-              <select id="ni-type" class="w-full border rounded-xl px-3 py-2">
-                <option value="دوري">دوري</option>
-                <option value="بناءً على شكوى">بناءً على شكوى</option>
-                <option value="إعادة معاينة">إعادة معاينة</option>
-                <option value="طارئ">طارئ</option>
-                <option value="تنفيذ قرار">تنفيذ قرار</option>
-                <option value="معاينة إعادة فتح">معاينة إعادة فتح</option>
-                <option value="مرور تلافي">مرور تلافي (قبل الفتح)</option>
-                <option value="حملة">حملة</option>
-                <option value="مسح ميداني">مسح ميداني</option>
-              </select></div>
-            <div><label class="block font-bold mb-1">تاريخ المرور</label>
-              <input id="ni-date" type="date" value="${new Date().toISOString().slice(0,10)}" class="w-full border rounded-xl px-3 py-2" /></div>
+          <div class="flex items-center justify-between bg-slate-100 rounded-xl p-2 font-bold text-[11px]">
+            <span id="ni-step-ind-1" class="px-2 py-1 rounded-lg bg-teal-700 text-white">1. المنشأة والترخيص</span>
+            <span id="ni-step-ind-2" class="px-2 py-1 rounded-lg text-slate-500">2. المفتشون والنتيجة</span>
+            <span id="ni-step-ind-3" class="px-2 py-1 rounded-lg text-slate-500">3. البيانات الميدانية</span>
+            <span id="ni-step-ind-4" class="px-2 py-1 rounded-lg text-slate-500">4. القرارات والصور</span>
           </div>
-          <div><label class="block font-bold mb-1">أسماء القائمين بالمرور</label>
-            <input id="ni-inspectors" required placeholder="مثال: د. أحمد محمد، د. علي حسن" class="w-full border rounded-xl px-3 py-2" /></div>
-          <div class="grid grid-cols-2 gap-2">
-            <div><label class="block font-bold mb-1">موقف الترخيص أثناء المرور</label>
-              <select id="ni-lic-status" onchange="applyInspectionFormRules()" class="w-full border rounded-xl px-3 py-2 bg-white font-bold">
-                <option value="مرخص">مرخص</option>
-                <option value="غير مرخص">غير مرخص (يكتفي بعدم الترخيص)</option>
-                <option value="لم يستدل">لم يُستدل (غير متواجد)</option>
-              </select></div>
-            <div><label class="block font-bold mb-1">عقد تداول النفايات</label>
-              <input id="ni-waste" value="ساري" class="w-full border rounded-xl px-3 py-2" placeholder="ساري / لا يوجد / لم يستدل" /></div>
-          </div>
-          <div id="ni-unlicensed-box" class="hidden">
-            <label class="block font-bold mb-1 text-rose-800">رقم حديدة الكهرباء (للمنشأة غير المرخصة)</label>
-            <input id="ni-elec-no" class="w-full border border-rose-300 rounded-xl px-3 py-2 bg-rose-50/40" placeholder="رقم اللوحة / الحديدة" />
-          </div>
-          <div><label class="block font-bold mb-1">نتيجة / قرار التفتيش الرسمي</label>
-            <select id="ni-outcome" class="w-full border rounded-xl px-3 py-2 bg-white font-bold">
-              <option value="مطابق للاشتراطات">مطابق للاشتراطات</option>
-              <option value="وجود سلبيات تستوجب الإنذار">وجود سلبيات تستوجب الإنذار</option>
-              <option value="محضر إثبات حالة">محضر إثبات حالة</option>
-              <option value="إغلاق إداري عاجل (توصية بإغلاق إداري)">إغلاق إداري عاجل (توصية بإغلاق إداري)</option>
-              <option value="تم تلافي الملاحظات">تم تلافي الملاحظات</option>
-              <option value="عدم تلافي المخالفات">عدم تلافي المخالفات</option>
-              <option value="تم التنفيذ والإغلاق">تم التنفيذ والإغلاق</option>
-            </select></div>
-          <div class="p-2.5 rounded-xl bg-rose-50/60 border border-rose-200 space-y-2">
-            <div class="font-bold text-rose-900">⚖️ المحاضر الرسمية (القسم / هيئة الدواء):</div>
-            <div class="flex flex-wrap gap-3 items-center">
-              <label class="flex items-center gap-1.5 font-bold text-indigo-900">
-                <input id="ni-impersonation" type="checkbox" onchange="if(this.checked){const v=document.getElementById('ni-viol'); if(!v.value.includes('محضر انتحال صفة')) v.value=(v.value?v.value+'، ':'')+'محضر انتحال صفة';}" /> محضر انتحال صفة
-              </label>
-              <label class="flex items-center gap-1.5 font-bold text-amber-900">
-                <input id="ni-exceed-scope" type="checkbox" onchange="if(this.checked){const v=document.getElementById('ni-viol'); if(!v.value.includes('محضر تجاوز صلاحيات')) v.value=(v.value?v.value+'، ':'')+'محضر تجاوز صلاحيات';}" /> محضر تجاوز صلاحيات
-              </label>
-              <label class="flex items-center gap-1.5 font-bold text-teal-900">
-                <input id="ni-eda-check" type="checkbox" onchange="document.getElementById('ni-eda-box').classList.toggle('hidden', !this.checked);" /> محضر هيئة الدواء المصرية
-              </label>
+
+          <!-- STEP 1 -->
+          <div id="ni-step-1" class="space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="block font-bold mb-1">موقف الترخيص أولاً <span class="text-rose-600">*</span></label>
+                <select id="ni-lic-status" onchange="applyInspectionWizardRules()" class="w-full border rounded-xl px-2.5 py-2 font-bold bg-white">
+                  <option value="مرخص">مرخص (إدخال النوع + رقم الرخصة)</option>
+                  <option value="غير مرخص">غير مرخص (كود مؤقت + اسم يدوي)</option>
+                  <option value="لم يستدل">لم يُستدل (كود مؤقت للمراجعة)</option>
+                </select></div>
+              <div><label class="block font-bold mb-1">نوع المنشأة <span id="ni-type-star" class="text-rose-600">*</span></label>
+                <select id="ni-fac-type" class="w-full border rounded-xl px-2.5 py-2 bg-white">${fTypeOpts}<option value="UNKNOWN">غير محدد (لم يستدل)</option></select></div>
             </div>
-            <div id="ni-eda-box" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
-              <input id="ni-eda-num" placeholder="رقم محضر هيئة الدواء" class="border rounded-lg px-2 py-1 bg-white" />
-              <input id="ni-eda-yr" type="number" value="2026" placeholder="السنة" class="border rounded-lg px-2 py-1 bg-white" />
-              <input id="ni-eda-police" placeholder="قسم الشرطة" class="border rounded-lg px-2 py-1 bg-white" />
-              <input id="ni-eda-insp" placeholder="اسم المفتش" class="border rounded-lg px-2 py-1 bg-white" />
+
+            <div id="ni-licensed-lookup" class="grid grid-cols-3 gap-2 items-end bg-teal-50/70 p-2.5 rounded-xl border border-teal-200">
+              <div><label class="block font-bold mb-1">رقم الترخيص <span class="text-rose-600">*</span></label>
+                <input id="ni-lic-no" class="w-full border rounded-lg px-2.5 py-1.5 bg-white" placeholder="مثال: 105" /></div>
+              <div><button type="button" onclick="smartLookupFacilityByLic(document.getElementById('ni-fac-type').value, document.getElementById('ni-lic-no').value, 'ni-fac-name', 'ni-fac-code', 'ni-fac-id')" class="w-full py-1.5 rounded-lg bg-teal-700 text-white font-bold">🔍 بحث عن المنشأة</button></div>
+              <div><label class="block font-bold mb-1">الكود الموحد</label>
+                <input id="ni-fac-code" readonly class="w-full border rounded-lg px-2 py-1.5 bg-slate-100 font-mono" /></div>
+            </div>
+
+            <input type="hidden" id="ni-fac-id" />
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="block font-bold mb-1">اسم المنشأة <span class="text-rose-600">*</span></label>
+                <input id="ni-fac-name" required class="w-full border rounded-xl px-3 py-2" placeholder="يظهر تلقائياً للمرخص أو يُكتب يدوياً" /></div>
+              <div><label class="block font-bold mb-1">المنطقة / الحي</label>
+                <input id="ni-district" class="w-full border rounded-xl px-3 py-2" placeholder="شرق / وسط / غرب..." /></div>
+            </div>
+
+            <div id="ni-unlicensed-box" class="hidden grid grid-cols-2 gap-2 bg-rose-50/60 p-2.5 rounded-xl border border-rose-200">
+              <div><label class="block font-bold text-rose-900 mb-1">رقم حديدة الكهرباء</label>
+                <input id="ni-elec-no" class="w-full border rounded-lg px-2.5 py-1.5 bg-white" placeholder="رقم اللوحة" /></div>
+              <div><label class="block font-bold text-rose-900 mb-1">الكود المؤقت التلقائي</label>
+                <input id="ni-temp-code" readonly value="TMP-${new Date().getFullYear()}-${Math.floor(1000+Math.random()*9000)}" class="w-full border rounded-lg px-2.5 py-1.5 bg-white font-mono" /></div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div><label class="block font-bold mb-1">تاريخ المرور الفعلي</label>
+                <input id="ni-date" type="date" value="${new Date().toISOString().slice(0,10)}" class="w-full border rounded-xl px-2.5 py-2" /></div>
+              <div><label class="block font-bold mb-1">طبيعة / سبب المرور (اختياري)</label>
+                <select id="ni-type" class="w-full border rounded-xl px-2.5 py-2">
+                  <option value="">— اختياري / للمراجعة —</option>
+                  <option value="مرور ضمن الخطة">مرور ضمن الخطة</option>
+                  <option value="فحص شكوى">فحص شكوى</option>
+                  <option value="حملة">حملة</option>
+                  <option value="مسح ميداني">مسح ميداني</option>
+                  <option value="ضبط بالصدفة">ضبط بالصدفة</option>
+                </select></div>
+              <div><label class="block font-bold mb-1">دور المرور (للمؤشرات)</label>
+                <select id="ni-sub-role" class="w-full border rounded-xl px-2.5 py-2">
+                  <option value="مرور دوري">مرور دوري / أساسي</option>
+                  <option value="مرور تلافي">مرور تلافي (قبل الفتح)</option>
+                  <option value="مرور تنفيذ غلق">مرور تنفيذ غلق</option>
+                </select></div>
+            </div>
+            <button type="button" onclick="setInsWizardStep(2)" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold">التالي: المفتشون والنتيجة ←</button>
+          </div>
+
+          <!-- STEP 2 -->
+          <div id="ni-step-2" class="hidden space-y-2.5">
+            <div class="p-2.5 rounded-xl bg-slate-50 border space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="font-bold text-slate-800">أسماء القائمين بالمرور (قائمة متدرجة) <span class="text-rose-600">*</span></label>
+                <button type="button" onclick="addInspectorDropdownRow()" class="px-2.5 py-1 rounded-lg bg-teal-700 text-white font-bold text-[11px]">+ إضافة مفتش آخر</button>
+              </div>
+              <div id="ni-inspectors-container" class="space-y-1.5">
+                <select class="ni-insp-select w-full border rounded-lg px-2.5 py-1.5 bg-white">${inspOpts}</select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="block font-bold mb-1">الإجراء المتخذ / قرار التفتيش</label>
+                <select id="ni-outcome" class="w-full border rounded-xl px-2.5 py-2 bg-white font-bold">
+                  <option value="مطابق للاشتراطات">مطابق للاشتراطات</option>
+                  <option value="إنذار لتلافي السلبيات">إنذار لتلافي السلبيات</option>
+                  <option value="محضر إثبات حالة">محضر إثبات حالة</option>
+                  <option value="توصية بإغلاق إداري">توصية بإغلاق إداري</option>
+                  <option value="تم تلافي الملاحظات">تم تلافي الملاحظات</option>
+                  <option value="تم التنفيذ والإغلاق">تم التنفيذ والإغلاق</option>
+                  <option value="لم يستدل">لم يستدل</option>
+                </select></div>
+              <div><label class="block font-bold mb-1">تصنيف المخالفات (للمؤشرات)</label>
+                <select id="ni-severity" class="w-full border rounded-xl px-2.5 py-2 bg-white font-bold">
+                  <option value="مطابق">مطابق (بدون مخالفات)</option>
+                  <option value="مخالفات غير جسيمة">مخالفات غير جسيمة</option>
+                  <option value="مخالفات جسيمة">مخالفات جسيمة</option>
+                </select></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="block font-bold mb-1">عقد تداول النفايات الطبية</label>
+                <select id="ni-waste" class="w-full border rounded-xl px-2.5 py-2 bg-white">
+                  <option value="ساري">ساري</option>
+                  <option value="منتهي">منتهي</option>
+                  <option value="لا يوجد">لا يوجد</option>
+                  <option value="لم يستدل">لم يستدل</option>
+                </select></div>
+              <div><label class="block font-bold mb-1">أهم السلبيات المختصرة</label>
+                <input id="ni-viol" class="w-full border rounded-xl px-2.5 py-2" placeholder="اكتبي السلبيات المرصودة..." /></div>
+            </div>
+
+            <div class="p-2 rounded-xl bg-rose-50/60 border border-rose-200 flex flex-wrap gap-3 items-center">
+              <label class="flex items-center gap-1 font-bold text-indigo-900"><input id="ni-impersonation" type="checkbox" /> انتحال صفة</label>
+              <label class="flex items-center gap-1 font-bold text-amber-900"><input id="ni-exceed-scope" type="checkbox" /> تجاوز صلاحيات</label>
+              <label class="flex items-center gap-1 font-bold text-teal-900"><input id="ni-eda-check" type="checkbox" onchange="document.getElementById('ni-eda-box').classList.toggle('hidden', !this.checked)" /> محضر هيئة الدواء</label>
+            </div>
+            <div id="ni-eda-box" class="hidden grid grid-cols-4 gap-1.5">
+              <input id="ni-eda-num" placeholder="رقم المحضر" class="border rounded-lg px-2 py-1" />
+              <input id="ni-eda-yr" type="number" value="2026" class="border rounded-lg px-2 py-1" />
+              <input id="ni-eda-police" placeholder="القسم" class="border rounded-lg px-2 py-1" />
+              <input id="ni-eda-insp" placeholder="المفتش" class="border rounded-lg px-2 py-1" />
+            </div>
+
+            <div class="flex gap-2">
+              <button type="button" onclick="setInsWizardStep(1)" class="w-1/3 py-2 rounded-xl bg-slate-200 text-slate-700 font-bold">→ السابق</button>
+              <button type="button" onclick="setInsWizardStep(3)" class="w-2/3 py-2 rounded-xl bg-teal-700 text-white font-bold">التالي: البيانات الميدانية ←</button>
             </div>
           </div>
-          <div><label class="block font-bold mb-1">المخالفات / السلبيات المرصودة</label>
-            <textarea id="ni-viol" rows="2" class="w-full border rounded-xl px-3 py-2" placeholder="اكتبي المخالفات أو اتركيه فارغاً لو سليم"></textarea></div>
-          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-            <div class="font-bold text-slate-800">📸 صور المرور (تُجمع في ملف PDF واحد لـ OneDrive الإدارة):</div>
-            <div class="flex flex-wrap items-center gap-2">
-              <input id="ni-photos" type="file" accept="image/*" multiple class="text-[11px] flex-1" />
-              <button type="button" onclick="const fl=document.getElementById('ni-photos').files; if(fl.length) compilePhotosToPdf(fl, 'INS_' + (document.getElementById('ni-date').value||'today')); else showToast('اختاري الصور أولاً','error');" class="px-3 py-1.5 rounded-lg bg-indigo-700 text-white font-bold">تجميع الصور PDF</button>
+
+          <!-- STEP 3 (Google Form Economic/Owner/Risk fields) -->
+          <div id="ni-step-3" class="hidden space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <input id="ni-resp-name" class="border rounded-lg px-2.5 py-1.5" placeholder="اسم صاحب المنشأة / المدير المسئول" />
+              <input id="ni-resp-nid" class="border rounded-lg px-2.5 py-1.5" placeholder="الرقم القومي" />
+              <input id="ni-resp-phone" class="border rounded-lg px-2.5 py-1.5" placeholder="رقم التليفون" />
+              <input id="ni-workers" type="number" class="border rounded-lg px-2.5 py-1.5" placeholder="عدد العمالة" />
+              <input id="ni-act-type" class="border rounded-lg px-2.5 py-1.5" placeholder="نوع النشاط" />
+              <input id="ni-act-start" type="date" title="تاريخ بدء النشاط" class="border rounded-lg px-2.5 py-1.5" />
+              <input id="ni-prod-vol" class="border rounded-lg px-2.5 py-1.5" placeholder="حجم الإنتاج التقريبي" />
+              <input id="ni-tax-no" class="border rounded-lg px-2.5 py-1.5" placeholder="رقم التسجيل الضريبي" />
+              <input id="ni-comm-reg" class="border rounded-lg px-2.5 py-1.5" placeholder="السجل التجاري" />
+              <input id="ni-risk" class="border rounded-lg px-2.5 py-1.5" placeholder="درجة الخطورة" />
+              <select id="ni-can-lic" class="border rounded-lg px-2.5 py-1.5 bg-white">
+                <option value="">إمكانية الترخيص؟</option><option value="نعم">يمكن الترخيص</option><option value="لا">لا يمكن الترخيص</option>
+              </select>
+              <input id="ni-tx-no" class="border rounded-lg px-2.5 py-1.5" placeholder="رقم المعاملة حال إمكانية الترخيص" />
             </div>
-            <input id="ni-photos-url" placeholder="رابط ملف الـ PDF على OneDrive / Drive (اختياري)" class="w-full border rounded-lg px-2.5 py-1.5 bg-white" />
+            <input id="ni-lic-reqs" class="w-full border rounded-lg px-2.5 py-1.5" placeholder="متطلبات الترخيص" />
+            <textarea id="ni-notes2" rows="2" class="w-full border rounded-lg px-2.5 py-1.5" placeholder="ملاحظات إضافية"></textarea>
+            <div class="flex gap-2">
+              <button type="button" onclick="setInsWizardStep(2)" class="w-1/3 py-2 rounded-xl bg-slate-200 text-slate-700 font-bold">→ السابق</button>
+              <button type="button" onclick="setInsWizardStep(4)" class="w-2/3 py-2 rounded-xl bg-teal-700 text-white font-bold">التالي: القرارات والصور ←</button>
+            </div>
           </div>
-          <label class="flex items-center gap-2 font-bold text-rose-700">
-            <input id="ni-rep" type="checkbox" /> مخالفة متكررة من مرور سابق
-          </label>
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold hover:bg-teal-800">إرسال للتأشيرة + طباعة تقرير PDF</button>
+
+          <!-- STEP 4 -->
+          <div id="ni-step-4" class="hidden space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <input id="ni-dec-status" class="border rounded-lg px-2.5 py-1.5" placeholder="حالة صدور القرار (إن وجد)" />
+              <input id="ni-closure-no" class="border rounded-lg px-2.5 py-1.5" placeholder="رقم قرار الغلق / الفتح" />
+              <input id="ni-closure-reason" class="border rounded-lg px-2.5 py-1.5" placeholder="سبب الغلق" />
+              <input id="ni-allowed-dur" class="border rounded-lg px-2.5 py-1.5" placeholder="المدة المصرح بها (أسبوع / شهر...)" />
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border space-y-2">
+              <div class="font-bold text-slate-800">📸 صور المرور (تُجمع في ملف PDF واحد):</div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="ni-photos" type="file" accept="image/*" multiple class="text-[11px] flex-1" />
+                <button type="button" onclick="const fl=document.getElementById('ni-photos').files; if(fl.length) compilePhotosToPdf(fl, 'INS_' + (document.getElementById('ni-date').value||'today')); else showToast('اختاري الصور أولاً','error');" class="px-3 py-1.5 rounded-lg bg-indigo-700 text-white font-bold">تجميع الصور PDF</button>
+              </div>
+              <input id="ni-photos-url" placeholder="رابط ملف الـ PDF (اختياري)" class="w-full border rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+            <label class="flex items-center gap-2 font-bold text-rose-700">
+              <input id="ni-rep" type="checkbox" /> مخالفة متكررة من مرور سابق
+            </label>
+            <div class="flex gap-2">
+              <button type="button" onclick="setInsWizardStep(3)" class="w-1/3 py-2 rounded-xl bg-slate-200 text-slate-700 font-bold">→ السابق</button>
+              <button type="submit" class="w-2/3 py-2.5 rounded-xl bg-teal-700 text-white font-bold hover:bg-teal-800">✅ حفظ + إصدار تقرير PDF</button>
+            </div>
+          </div>
         </form>`);
+      setTimeout(() => applyInspectionWizardRules(), 50);
     }
 
     function openNewPlanModal() {
@@ -3517,6 +3768,502 @@
       showToast(`تمت إضافة "${facName}" إلى خطة المرور`);
       renderInspections();
     }
+
+
+    // ========================================================================
+    // PHASE 2C UPGRADES: Aggressive Autofill Shield, Smart Wizards, Date Export
+    // ========================================================================
+
+    function applyFacilityFormRules(prefix) {
+      const typeEl = document.getElementById(prefix + '-type');
+      const statusEl = document.getElementById(prefix + '-status');
+      const specWrap = document.getElementById(prefix + '-spec-wrap');
+      const specEl = document.getElementById(prefix + '-specialty') || document.getElementById(prefix + '-spec');
+      const bedsBox = document.getElementById(prefix + '-beds-box');
+      const bedsStar = document.getElementById(prefix + '-beds-star');
+      const dentalBox = document.getElementById(prefix + '-dental-box');
+      const mhBox = document.getElementById(prefix + '-mh-box');
+      const contractEl = document.getElementById(prefix + '-contract');
+      const contractEndBox = document.getElementById(prefix + '-contract-end-box');
+      const contractEndEl = document.getElementById(prefix + '-contract-end');
+      const licStar = document.getElementById(prefix + '-lic-star');
+
+      const t = typeEl?.value || '';
+      const st = statusEl?.value || '';
+      const sp = (specEl?.value || '').trim();
+
+      // Hide specialty when facility type already implies it (Dental, Physio, Optical, Dialysis, Hospital)
+      const hideSpecTypes = ['DNT', 'PHY', 'DLB', 'OPT', 'DIA', 'HOS'];
+      if (specWrap) specWrap.classList.toggle('hidden', hideSpecTypes.includes(t));
+
+      // Beds vs Dental Units
+      const isDental = (t === 'DNT');
+      const needsBeds = ['HOS', 'MDC', 'CNV', 'ADD', 'PSY', 'DIA'].includes(t) || sp.includes('إدمان') || sp.includes('نفسي');
+      if (dentalBox) dentalBox.classList.toggle('hidden', !isDental);
+      if (bedsBox) bedsBox.classList.toggle('hidden', isDental);
+      if (bedsStar) bedsStar.classList.toggle('hidden', !needsBeds);
+
+      // Mental Health Code required for psych/addiction
+      const isMh = ['ADD', 'PSY', 'CNV'].includes(t) || sp.includes('نفسي') || sp.includes('إدمان');
+      if (mhBox) mhBox.classList.toggle('hidden', !isMh);
+
+      // License star only when licensed
+      if (licStar) licStar.classList.toggle('hidden', st !== 'مرخص ساري');
+
+      // Contract end date required when إيجار جديد
+      const isNewRent = (contractEl?.value === 'إيجار جديد');
+      if (contractEndBox) contractEndBox.classList.toggle('hidden', !isNewRent);
+      if (contractEndEl) contractEndEl.required = isNewRent;
+    }
+
+    const ALEX_DISTRICT_RULES = [
+      { keys: ['سموحة', 'كفر عبده', 'رشدي', 'سيدي جابر', 'مصطفى كامل', 'جليم', 'لوران', 'سان ستيفانو', 'سبورتنج', 'الإبراهيمية'], district: 'شرق', police: 'سيدي جابر' },
+      { keys: ['سيدي بشر', 'ميامي', 'العصافرة', 'المندرة', 'المنتزه', 'فيكتوريا', 'الساعة'], district: 'المنتزه', police: 'المنتزه أول' },
+      { keys: ['المعمورة', 'أبو قير', 'طوسون'], district: 'المنتزه ثان', police: 'المنتزه ثان' },
+      { keys: ['فلمنج', 'باكوس', 'زيزينيا', 'شدس', 'جناكليس', 'الرمل', 'محطة الرمل'], district: 'شرق', police: 'الرمل' },
+      { keys: ['محرم بك', 'الأزاريطة', 'الشاطبي', 'كامب شيزار', 'باب شرق', 'وابور المياه'], district: 'وسط', police: 'باب شرق' },
+      { keys: ['المنشية', 'العطارين', 'بحري', 'الأنفوشي', 'الجمرك', 'كوم الدكة'], district: 'الجمرك / وسط', police: 'العطارين' },
+      { keys: ['كرموز', 'غيط العنب', 'راغب', 'القباري', 'مينا البصل', 'الورديان'], district: 'غرب', police: 'مينا البصل' },
+      { keys: ['العجمي', 'هانوفيل', 'البيطاش', 'الدخيلة', 'أبو يوسف', 'الكيلو 21'], district: 'العجمي', police: 'الدخيلة' },
+      { keys: ['العامرية', 'برج العرب'], district: 'العامرية / برج العرب', police: 'العامرية' }
+    ];
+
+    function autoInferDistrictPolice(prefix) {
+      const addr = (document.getElementById(prefix + '-address')?.value || '').trim();
+      const distEl = document.getElementById(prefix + '-district');
+      const polEl = document.getElementById(prefix + '-police');
+      if (!addr) return;
+      for (const r of ALEX_DISTRICT_RULES) {
+        if (r.keys.some(k => addr.includes(k))) {
+          if (distEl && !distEl.dataset.manual) distEl.value = r.district;
+          if (polEl && !polEl.dataset.manual) polEl.value = r.police;
+          break;
+        }
+      }
+    }
+
+    async function geocodeAddressToLeaflet(prefix) {
+      const addr = (document.getElementById(prefix + '-address')?.value || '').trim();
+      const mapBox = document.getElementById(prefix + '-map-box');
+      if (mapBox) mapBox.classList.remove('hidden');
+      let lat = 31.2001, lng = 29.9187; // Alexandria default
+      if (addr) {
+        try {
+          const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(addr + ' الإسكندرية مصر')}`);
+          const data = await res.json();
+          if (data && data.length) { lat = parseFloat(data[0].lat); lng = parseFloat(data[0].lon); }
+        } catch (_) {}
+      }
+      const updateCoords = (la, ln) => {
+        const latEl = document.getElementById(prefix + '-lat');
+        const lngEl = document.getElementById(prefix + '-lng');
+        const gLink = document.getElementById(prefix + '-gmaps-link');
+        if (latEl) latEl.value = la.toFixed(6);
+        if (lngEl) lngEl.value = ln.toFixed(6);
+        if (gLink) { gLink.href = `https://www.google.com/maps?q=${la},${ln}`; gLink.classList.remove('hidden'); }
+      };
+      updateCoords(lat, lng);
+      if (typeof L !== 'undefined') {
+        const container = document.getElementById(prefix + '-leaflet-map');
+        if (container) {
+          if (container._leafletMap) container._leafletMap.remove();
+          const map = L.map(container).setView([lat, lng], 14);
+          container._leafletMap = map;
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM' }).addTo(map);
+          const marker = L.marker([lat, lng], { draggable: true }).addTo(map);
+          marker.on('dragend', (e) => { const p = e.target.getLatLng(); updateCoords(p.lat, p.lng); });
+          setTimeout(() => map.invalidateSize(), 200);
+        }
+      }
+    }
+
+    function setInsWizardStep(stepNum) {
+      [1, 2, 3, 4].forEach(s => {
+        document.getElementById('ni-step-' + s)?.classList.toggle('hidden', s !== stepNum);
+        const ind = document.getElementById('ni-step-ind-' + s);
+        if (ind) {
+          ind.className = s === stepNum ? 'px-2 py-1 rounded-lg bg-teal-700 text-white' : 'px-2 py-1 rounded-lg text-slate-500';
+        }
+      });
+    }
+
+    function applyInspectionWizardRules() {
+      const st = document.getElementById('ni-lic-status')?.value;
+      const licBox = document.getElementById('ni-licensed-lookup');
+      const unlicBox = document.getElementById('ni-unlicensed-box');
+      const typeStar = document.getElementById('ni-type-star');
+      if (licBox) licBox.classList.toggle('hidden', st !== 'مرخص');
+      if (unlicBox) unlicBox.classList.toggle('hidden', st === 'مرخص');
+      if (typeStar) typeStar.classList.toggle('hidden', st === 'لم يستدل');
+    }
+
+    function addInspectorDropdownRow() {
+      const container = document.getElementById('ni-inspectors-container');
+      if (!container) return;
+      const inspOpts = `<option value="">— اختاري المفتش —</option>` + OFFICIAL_INSPECTORS.map(n => `<option value="${n}">${n}</option>`).join('');
+      const row = document.createElement('div');
+      row.className = 'flex gap-1.5 items-center';
+      row.innerHTML = `<select class="ni-insp-select flex-1 border rounded-lg px-2.5 py-1.5 bg-white">${inspOpts}</select>
+        <button type="button" onclick="this.parentElement.remove()" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold">✕</button>`;
+      container.appendChild(row);
+    }
+
+    // Global Date-Range Export Modal (Actual Event Date)
+    function openDateExportModal(kind) {
+      const labels = {
+        facilities: 'سجل المنشآت',
+        inspections: 'سجل المرور',
+        plans: 'خطط المرور',
+        suggestions: 'مقترحات المرور',
+        complaints: 'سجل الشكاوى',
+        correspondence: 'سجل الصادر والوارد',
+        decisions: 'سجل القرارات'
+      };
+      const today = new Date().toISOString().slice(0, 10);
+      const monthStart = today.slice(0, 8) + '01';
+      openModal(`تصدير ${labels[kind] || kind} حسب الفترة`, `
+        <div class="space-y-3 text-xs">
+          <p class="text-slate-600">التصفية تتم على <strong>التاريخ الفعلي للحدث</strong> (وليس تاريخ الإدخال على السيستم). لنفس اليوم اختاري نفس التاريخ في الخانتين.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block font-bold mb-1">من تاريخ</label>
+              <input id="exp-from" type="date" value="${monthStart}" class="w-full border rounded-xl px-3 py-2" /></div>
+            <div><label class="block font-bold mb-1">إلى تاريخ</label>
+              <input id="exp-to" type="date" value="${today}" class="w-full border rounded-xl px-3 py-2" /></div>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="executeDateFilteredExport('${kind}', document.getElementById('exp-from').value, document.getElementById('exp-to').value)" class="flex-1 py-2.5 rounded-xl bg-teal-700 text-white font-bold">📥 تصدير الفترة المحددة</button>
+            <button type="button" onclick="executeDateFilteredExport('${kind}', '', '')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold">تصدير الكل</button>
+          </div>
+        </div>`);
+    }
+
+    function executeDateFilteredExport(kind, fromD, toD) {
+      const inRange = (d) => {
+        if (!fromD && !toD) return true;
+        const val = (d || '').slice(0, 10);
+        if (!val) return false;
+        if (fromD && val < fromD) return false;
+        if (toD && val > toD) return false;
+        return true;
+      };
+      const suffix = (fromD || toD) ? `_${fromD || 'start'}_to_${toD || 'end'}` : '_ALL';
+      if (kind === 'facilities') {
+        const rows = (state.facilities || []).filter(f => inRange(f.license_date || f.created_at)).map(f => ({
+          'الكود الموحد': f.permanent_code || f.temp_code || '',
+          'اسم المنشأة': f.name, 'النوع': getTypeName(f.type), 'الحالة': f.status,
+          'رقم الرخصة': f.license_number || '', 'تاريخ الترخيص': f.license_date || '',
+          'العنوان': f.address || '', 'المدير الفني': f.technical_director || ''
+        }));
+        downloadExcelRows(rows, 'المنشآت', `Facilities${suffix}.xlsx`);
+      } else if (kind === 'inspections') {
+        const rows = (state.inspections || []).filter(i => inRange(i.inspection_date)).map(i => ({
+          'التاريخ': i.inspection_date, 'المنشأة': i.facility_name || '', 'النوع': i.inspection_type || '',
+          'دور المرور': i.inspection_sub_role || '', 'الموقف': i.license_state || '',
+          'المفتشون': Array.isArray(i.inspectors_list) ? i.inspectors_list.join('، ') : (i.inspector_names || ''),
+          'النتيجة': i.official_outcome || '', 'درجة المخالفات': i.violation_severity || '', 'الملاحظات': i.violations || ''
+        }));
+        downloadExcelRows(rows, 'سجل_المرور', `Inspections${suffix}.xlsx`);
+      } else if (kind === 'plans') {
+        const rows = (state.inspectionPlans || []).filter(p => inRange(p.plan_date)).map(p => ({
+          'تاريخ الخطة': p.plan_date, 'المنشأة/المنطقة': p.facility_name, 'الفريق': p.team_members, 'الحالة': p.status, 'ملاحظات': p.notes || ''
+        }));
+        downloadExcelRows(rows, 'خطط_المرور', `Plans${suffix}.xlsx`);
+      } else if (kind === 'complaints') {
+        const rows = (state.complaints || []).filter(c => inRange(c.actual_date || c.created_at)).map((c, idx) => ({
+          'م': idx + 1, 'رقم الشكوى': c.complaint_no || '', 'رقم الوارد': c.incoming_no || '',
+          'التاريخ الفعلي': c.actual_date || (c.created_at || '').slice(0,10), 'المنشأة': c.facility_name || '',
+          'الموضوع': c.subject || '', 'الحالة': c.status || '', 'مسار الرد': c.reply_route || '', 'رقم الصادر': c.outgoing_no || ''
+        }));
+        downloadExcelRows(rows, 'الشكاوى', `Complaints${suffix}.xlsx`);
+      } else if (kind === 'correspondence') {
+        const rows = (state.correspondence || []).filter(c => inRange(c.actual_date || c.created_at)).map(c => ({
+          'الاتجاه': c.direction, 'رقم الوارد/الصادر': c.serial_no || '', 'التاريخ الفعلي': c.actual_date || '',
+          'تاريخ الخطاب': c.letter_date || '', 'الجهة': c.party_name || '', 'الموضوع': c.subject || '',
+          'حالة التأشيرة': c.endorsement_status || ''
+        }));
+        downloadExcelRows(rows, 'الصادر_والوارد', `Correspondence${suffix}.xlsx`);
+      } else if (kind === 'suggestions') {
+        const rows = getInspectionSuggestions().map(s => ({ 'المنشأة': s.name, 'الكود': s.code, 'السبب': s.reason, 'الحي': s.district }));
+        downloadExcelRows(rows, 'مقترحات_المرور', `Suggestions${suffix}.xlsx`);
+      } else {
+        exportCurrentRegisterExcel();
+      }
+      closeModal();
+      showToast('تم تصدير الملف بنجاح');
+    }
+
+    function downloadPlanTemplateExcel() {
+      downloadExcelRows([
+        { 'تاريخ المرور (YYYY-MM-DD)': '2026-12-15', 'اسم المنشأة أو المنطقة': 'مستشفى مثال التخصصي', 'الحي': 'شرق', 'فريق المفتشين': 'د/ مي، د/ علي', 'ملاحظات': '' }
+      ], 'خطة_المرور', 'Inspection_Plan_Template.xlsx');
+    }
+
+    function openUploadPlanExcelModal() {
+      openModal('رفع خطة المرور من ملف Excel', `
+        <div class="space-y-3 text-xs">
+          <p class="text-slate-600">اختاري ملف Excel للخطة (بأعمدة: تاريخ المرور، اسم المنشأة، الحي، فريق المفتشين، ملاحظات) ليتم استيراده مباشرة في الجدول.</p>
+          <input id="plan-excel-input" type="file" accept=".xlsx,.xls,.csv" class="w-full border rounded-xl p-2" />
+          <button type="button" onclick="processUploadedPlanExcel()" class="w-full py-2.5 rounded-xl bg-indigo-700 text-white font-bold">استيراد الخطة الآن</button>
+        </div>`);
+    }
+
+    async function processUploadedPlanExcel() {
+      const file = document.getElementById('plan-excel-input')?.files?.[0];
+      if (!file) { showToast('اختاري ملف Excel أولاً', 'error'); return; }
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+      const mapped = rows.map(r => ({
+        plan_date: normalizeExcelDate(r['تاريخ المرور (YYYY-MM-DD)'] || r['التاريخ'] || r['تاريخ المرور']) || new Date().toISOString().slice(0,10),
+        facility_name: r['اسم المنشأة أو المنطقة'] || r['المنشأة'] || r['اسم المنشأة'] || 'غير محدد',
+        team_members: r['فريق المفتشين'] || r['المفتش'] || r['المفتشون'] || '—',
+        notes: r['ملاحظات'] || r['الحي'] || '',
+        plan_type: 'مخطط',
+        status: 'مجدول'
+      }));
+      if (state.liveMode && state.supabaseClient && mapped.length) {
+        await state.supabaseClient.from('inspection_plans').insert(mapped);
+        await writeAuditLog('استيراد خطة مرور Excel', `${mapped.length} منشأة/مهمة`);
+      }
+      state.inspectionPlans = [...mapped, ...(state.inspectionPlans || [])];
+      closeModal();
+      showToast(`تم استيراد ${mapped.length} مهمة في خطة المرور`);
+      renderInspections();
+    }
+
+    async function assignComplaintNoPrompt(compId) {
+      const num = prompt('أدخلي رقم الشكوى الداخلي (لربطه برقم الوارد):');
+      if (!num) return;
+      const c = state.complaints.find(x => x.id === compId);
+      if (c) c.complaint_no = num.trim();
+      if (state.liveMode && state.supabaseClient) {
+        await state.supabaseClient.from('complaints').update({ complaint_no: num.trim() }).eq('id', compId);
+      }
+      showToast('تم تسجيل رقم الشكوى');
+      renderComplaintsTab();
+    }
+
+    function openBulkComplaintReplyModal() {
+      const selectedIds = Array.from(document.querySelectorAll('.comp-bulk-cb:checked')).map(cb => cb.value);
+      if (!selectedIds.length) { showToast('علّمي على شكوى واحدة على الأقل أولاً', 'error'); return; }
+      openModal(`رفع رد (${selectedIds.length} شكوى محددة)`, `
+        <div class="space-y-3 text-xs">
+          <div><label class="block font-bold mb-1">مسار الرد / الجهة المرسل إليها</label>
+            <select id="bcr-route" class="w-full border rounded-xl px-3 py-2 bg-white font-bold">
+              <option value="المديرية (رد مجمّع)">المديرية</option>
+              <option value="النيابة العامة">النيابة العامة</option>
+              <option value="المسؤولية الطبية">المسؤولية الطبية</option>
+              <option value="حفظ بالملف">حفظ (لا يحتاج رقم صادر)</option>
+              <option value="جهة أخرى">جهة أخرى</option>
+            </select></div>
+          <div><label class="block font-bold mb-1">رابط / ملف الرد المجمّع (PDF أو Excel)</label>
+            <input id="bcr-url" class="w-full border rounded-xl px-3 py-2" placeholder="رابط ملف الرد على OneDrive أو اتركيه للملاحظة" /></div>
+          <button type="button" onclick='submitBulkComplaintReply(${JSON.stringify(selectedIds)})' class="w-full py-2.5 rounded-xl bg-indigo-700 text-white font-bold">حفظ الرد وإرساله للصادر تلقائياً</button>
+        </div>`);
+    }
+
+    async function submitBulkComplaintReply(selectedIds) {
+      const route = document.getElementById('bcr-route').value;
+      const url = document.getElementById('bcr-url').value.trim();
+      const isArchive = route.includes('حفظ');
+      const today = new Date().toISOString().slice(0, 10);
+      for (const cid of selectedIds) {
+        const c = state.complaints.find(x => x.id === cid);
+        if (c) {
+          c.reply_route = route;
+          c.reply_pdf_url = url;
+          c.reply_date = today;
+          if (isArchive) c.status = 'محفوظة';
+        }
+        if (state.liveMode && state.supabaseClient) {
+          await state.supabaseClient.from('complaints').update({
+            reply_route: route, reply_pdf_url: url || null, reply_date: today,
+            status: isArchive ? 'محفوظة' : 'بانتظار رقم الصادر'
+          }).eq('id', cid);
+        }
+      }
+      if (!isArchive && state.liveMode && state.supabaseClient) {
+        await state.supabaseClient.from('correspondence').insert({
+          direction: 'صادر', party_name: route, party_category: 'جهة حكومية',
+          subject: `رد مجمّع على (${selectedIds.length}) شكوى`,
+          actual_date: today, pdf_url: url || null,
+          reply_to_corr_ids: selectedIds, endorsement_status: 'بانتظار رقم الصادر'
+        });
+      }
+      closeModal();
+      showToast(isArchive ? 'تم حفظ الشكاوى المحددة' : 'تم رفع الرد وإرساله أوتوماتيك لتبويب الصادر للترقيم');
+      renderComplaintsTab();
+    }
+
+    function copyPasswordResetSql(email, name) {
+      const tempPass = 'Elag#' + Math.floor(1000 + Math.random() * 9000);
+      const sql = `UPDATE auth.users SET encrypted_password = crypt('${tempPass}', gen_salt('bf')) WHERE email = '${email}';`;
+      navigator.clipboard?.writeText(sql);
+      alert(`تم نسخ كود استعادة كلمة المرور لـ (${name}):\n\nكلمة المرور المؤقتة: ${tempPass}\n\nنفذي الكود المنسوخ في Supabase SQL Editor لتفعيلها فوراً.`);
+    }
+
+    function openEditUserTabsModal(userId, name, currentRole) {
+      const allTabs = [
+        ['search','الاستعلام'], ['facilities','سجل المنشآت'], ['inspections','المرور والخطط'],
+        ['complaints','الشكاوى'], ['decisions','التأشيرات والقرارات'], ['correspondence','الصادر والوارد'],
+        ['licensing','المعاينات والترخيص'], ['kpis','مؤشرات الأداء'], ['library','المكتبة'], ['dashboard','الأمان والأثر البيئي']
+      ];
+      openModal(`صلاحيات التابات: ${name}`, `
+        <div class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            ${allTabs.map(([k, lbl]) => `<label class="flex items-center gap-2 p-2 rounded-lg border bg-slate-50 font-bold"><input type="checkbox" class="utab-cb" value="${k}" ${['search','facilities'].includes(k) ? 'checked disabled' : ''} /> ${lbl}</label>`).join('')}
+          </div>
+          <button type="button" onclick="saveUserAllowedTabs('${userId}')" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold">حفظ الصلاحيات</button>
+        </div>`);
+    }
+
+    async function saveUserAllowedTabs(userId) {
+      const tabs = Array.from(document.querySelectorAll('.utab-cb:checked')).map(c => c.value);
+      if (state.liveMode && state.supabaseClient) {
+        await state.supabaseClient.from('profiles').update({ allowed_tabs: tabs }).eq('id', userId);
+        await writeAuditLog('تعديل صلاحيات حساب', `تحديث تابات المستخدم ${userId}`);
+      }
+      closeModal();
+      showToast('تم حفظ الصلاحيات بنجاح');
+    }
+
+    // Override renderDecisions toolbar to show only the current subtab button
+    const _origRenderDecisions = renderDecisions;
+    renderDecisions = function() {
+      const toolbar = document.getElementById('dec-toolbar-actions');
+      if (toolbar) {
+        if (state.decView === 'endorsements') {
+          toolbar.innerHTML = `<button type="button" onclick="openDateExportModal('decisions')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">📥 تصدير إكسل</button>`;
+        } else if (state.decView === 'closures') {
+          toolbar.innerHTML = `<button type="button" onclick="openDateExportModal('decisions')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">📥 تصدير إكسل</button>
+            <button type="button" onclick="document.getElementById('btn-new-closure')?.click()" class="px-4 py-2 rounded-xl bg-rose-700 text-white text-xs font-bold">+ تسجيل قرار غلق</button>`;
+        } else if (state.decView === 'reopenings') {
+          toolbar.innerHTML = `<button type="button" onclick="openDateExportModal('decisions')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">📥 تصدير إكسل</button>
+            <button type="button" onclick="document.getElementById('btn-new-closure')?.click()" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">+ تسجيل قرار فتح</button>`;
+        } else {
+          toolbar.innerHTML = `<button type="button" onclick="openDateExportModal('decisions')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">📥 تصدير إكسل</button>
+            <button type="button" onclick="document.getElementById('btn-new-revocation')?.click()" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">+ تسجيل إلغاء ترخيص</button>`;
+        }
+      }
+      _origRenderDecisions();
+    };
+
+    // Override renderKPIs with Executive 4-Section Dashboard + Cycle-Time KPIs + Charts
+    renderKPIs = function() {
+      const fromD = document.getElementById('kpi-from-date')?.value || '';
+      const toD = document.getElementById('kpi-to-date')?.value || '';
+      const inRange = (d) => {
+        if (!fromD && !toD) return true;
+        const v = (d || '').slice(0, 10);
+        if (!v) return false;
+        if (fromD && v < fromD) return false;
+        if (toD && v > toD) return false;
+        return true;
+      };
+      const facs = state.facilities || [];
+      const ins = (state.inspections || []).filter(i => inRange(i.inspection_date));
+      const comps = (state.complaints || []).filter(c => inRange(c.actual_date || c.created_at));
+      const corrs = (state.correspondence || []).filter(c => inRange(c.actual_date || c.created_at));
+      const closures = (state.closureDecisions || []).filter(d => inRange(d.execution_date || d.decision_date));
+      const revocs = (state.revocations || []).filter(d => inRange(d.decision_date));
+
+      const talafyCount = ins.filter(i => (i.inspection_sub_role || '').includes('تلافي') || (i.inspection_type || '').includes('تلافي')).length;
+      const execClosureCount = ins.filter(i => (i.inspection_sub_role || '').includes('تنفيذ غلق')).length;
+      const severeViol = ins.filter(i => i.violation_severity === 'مخالفات جسيمة').length;
+      const minorViol = ins.filter(i => i.violation_severity === 'مخالفات غير جسيمة').length;
+
+      const compSolved = comps.filter(c => c.status === 'تم الرد').length;
+      const compArchived = comps.filter(c => c.status === 'محفوظة').length;
+      const compExternal = comps.filter(c => (c.reply_route || '').includes('النيابة') || (c.reply_route || '').includes('المسؤولية')).length;
+
+      // Cycle-time KPI (Avg days to reply)
+      const compDays = comps.filter(c => c.actual_date && c.reply_date).map(c => Math.max(0, Math.round((new Date(c.reply_date) - new Date(c.actual_date)) / 86400000)));
+      const avgCompDays = compDays.length ? (compDays.reduce((a,b)=>a+b,0) / compDays.length).toFixed(1) : '—';
+
+      const grid = document.getElementById('kpi-cards-grid');
+      if (grid) {
+        grid.innerHTML = `
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white rounded-2xl border p-4 shadow-sm"><div class="text-xs text-slate-500 font-bold">إجمالي منشآت الإسكندرية</div><div class="text-2xl font-extrabold text-teal-800">${facs.length.toLocaleString()}</div></div>
+            <div class="bg-white rounded-2xl border p-4 shadow-sm"><div class="text-xs text-slate-500 font-bold">إجمالي المرورات (${ins.length})</div><div class="text-xs font-bold text-slate-700 mt-1">تلافي: ${talafyCount} | تنفيذ غلق: ${execClosureCount}</div><div class="text-xs font-bold text-rose-700 mt-0.5">جسيمة: ${severeViol} | غير جسيمة: ${minorViol}</div></div>
+            <div class="bg-white rounded-2xl border p-4 shadow-sm"><div class="text-xs text-slate-500 font-bold">الشكاوى (${comps.length} وارد)</div><div class="text-xs font-bold text-emerald-700 mt-1">اتحل: ${compSolved} | اتحفظ: ${compArchived} | لجهة تانية: ${compExternal}</div><div class="text-xs font-bold text-indigo-700 mt-0.5">متوسط زمن الرد: ${avgCompDays} يوم</div></div>
+            <div class="bg-white rounded-2xl border p-4 shadow-sm"><div class="text-xs text-slate-500 font-bold">القرارات</div><div class="text-xs font-bold text-slate-800 mt-1">غلق: ${closures.filter(x=>x.decision_kind!=='فتح').length} | فتح: ${closures.filter(x=>x.decision_kind==='فتح').length} | إلغاء: ${revocs.length}</div><div class="text-xs font-bold text-amber-700 mt-0.5">حركات الصادر والوارد: ${corrs.length}</div></div>
+          </div>`;
+      }
+
+      // 18-type breakdown table
+      const typeRows = FACILITY_TYPES.map(t => {
+        const sub = facs.filter(f => f.type === t.code);
+        return `<tr>
+          <td class="p-2 font-bold">${t.name}</td>
+          <td class="p-2 font-mono font-bold">${sub.length}</td>
+          <td class="p-2 text-emerald-700 font-bold">${sub.filter(x=>x.status==='مرخص ساري').length}</td>
+          <td class="p-2 text-rose-700 font-bold">${sub.filter(x=>x.status==='غير مرخص').length}</td>
+          <td class="p-2 text-amber-700">${sub.filter(x=>x.status==='تحت الترخيص' || x.status==='قيد البحث').length}</td>
+          <td class="p-2 text-slate-500">${sub.filter(x=>x.status==='ملغى الترخيص').length}</td>
+        </tr>`;
+      }).join('');
+      const box = document.getElementById('kpi-breakdown-box');
+      if (box) {
+        box.innerHTML = `<h3 class="text-sm font-extrabold text-slate-800 mb-3">تفصيل منشآت الإسكندرية حسب الـ 18 نوعاً</h3>
+          <table class="w-full text-right text-xs"><thead class="bg-slate-50 font-bold"><tr><th class="p-2">نوع المنشأة</th><th class="p-2">الإجمالي</th><th class="p-2">مرخص</th><th class="p-2">غير مرخص</th><th class="p-2">تحت الترخيص</th><th class="p-2">ملغى</th></tr></thead><tbody class="divide-y">${typeRows}</tbody></table>`;
+      }
+
+      if (typeof Chart !== 'undefined') {
+        const c1 = document.getElementById('kpi-types-chart');
+        if (c1) {
+          if (state.kpiChart1) state.kpiChart1.destroy();
+          const topTypes = FACILITY_TYPES.map(t => ({ n: t.name, c: facs.filter(f=>f.type===t.code).length })).sort((a,b)=>b.c-a.c).slice(0,8);
+          state.kpiChart1 = new Chart(c1, {
+            type: 'bar',
+            data: { labels: topTypes.map(x=>x.n), datasets: [{ label: 'عدد المنشآت', data: topTypes.map(x=>x.c), backgroundColor: '#0f766e' }] },
+            options: { responsive: true, maintainAspectRatio: false }
+          });
+        }
+        const c2 = document.getElementById('kpi-ops-chart');
+        if (c2) {
+          if (state.kpiChart2) state.kpiChart2.destroy();
+          state.kpiChart2 = new Chart(c2, {
+            type: 'doughnut',
+            data: { labels: ['مرورات تلافي', 'مرورات غلق', 'مخالفات جسيمة', 'مخالفات غير جسيمة'], datasets: [{ data: [talafyCount, execClosureCount, severeViol, minorViol], backgroundColor: ['#0d9488','#e11d48','#be123c','#f59e0b'] }] },
+            options: { responsive: true, maintainAspectRatio: false }
+          });
+        }
+      }
+    };
+
+    // Aggressive Edge Saved Passwords Blocker (replaces weak focus handler)
+    enforceNoAutofillEverywhere = function(root = document) {
+      const allowIds = new Set(['login-email', 'login-pass', 'cp-pass1', 'cp-pass2']);
+      root.querySelectorAll('input, textarea').forEach(el => {
+        if (allowIds.has(el.id)) return;
+        if (['checkbox','radio','file','date','number','hidden','submit','button'].includes(el.type)) return;
+        el.setAttribute('autocomplete', 'one-time-code');
+        el.setAttribute('name', 'eh_' + Math.random().toString(36).slice(2, 9));
+        el.setAttribute('data-lpignore', 'true');
+        el.setAttribute('data-1p-ignore', 'true');
+        el.setAttribute('data-bwignore', 'true');
+        el.setAttribute('data-form-type', 'other');
+        el.setAttribute('spellcheck', 'false');
+        if (!el.dataset.edgeShield) {
+          el.dataset.edgeShield = '1';
+          if (el.value && (el.value === 'rasha.saif' || el.value.includes('@'))) el.value = '';
+          el.setAttribute('readonly', 'readonly');
+          const unlock = () => el.removeAttribute('readonly');
+          el.addEventListener('pointerdown', unlock);
+          el.addEventListener('keydown', unlock);
+          el.addEventListener('blur', () => { if (!el.value) el.setAttribute('readonly', 'readonly'); });
+        }
+      });
+    };
+    enforceNoAutofillEverywhere(document);
+
+    // Presence heartbeat every 3 minutes
+    setInterval(() => {
+      if (state.liveMode && state.supabaseClient && state.currentUser) {
+        state.supabaseClient.rpc('update_my_presence').then(() => {}).catch(() => {});
+      }
+    }, 180000);
 
   </script>
 
